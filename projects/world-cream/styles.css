@@ -1,0 +1,24 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #ffe9df; }
+#world { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+#hint {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(255, 245, 240, 0.66);
+  color: #4b4245;
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  animation: hint-in 1.2s ease 0.8s forwards, hint-out 1.6s ease 7s forwards;
+}
+@keyframes hint-in { to { opacity: 1; } }
+@keyframes hint-out { to { opacity: 0; visibility: hidden; } }
+@media (max-width: 640px) {
+  #hint { bottom: 18px; font-size: 11px; padding: 7px 12px; }
+}

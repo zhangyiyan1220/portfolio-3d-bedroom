@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="zh" data-page-node-id="UwQwF9Z5qjEajQNab5oxTm">
+<head data-page-node-id="DZbmKEuuzrX2Xun8tFlisD">
+<meta charset="UTF-8" data-page-node-id="apPpwZCCAE3vAggcI7Uf0E">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="8AjdxCE3hHcEUjVN35ZWV2">
+<meta name="description" content="沉默的螺旋 · 传播学知识讲解交互式页面 / The Spiral of Silence Interactive Knowledge Page" data-page-node-id="78vpDvRcK67Qs5BbAyMhII">
+<title>沉默的螺旋 / The Spiral of Silence — 舆论观测终端</title>
+<style>
+/* ============================================================
+   0. Design Tokens
+   ============================================================ */
+:root{
+  --void:#05060F; --void-2:#0A0E1C; --panel:rgba(10,16,32,.62); --panel-hi:rgba(16,24,44,.78);
+  --cyan:#00F0FF; --magenta:#FF2A6D; --violet:#9D00FF; --acid:#E8FF5A;
+  --majority:#FF8A3D; --minority:#00F0FF; --silent:#5A6478;
+  --matrix:#00FF41; --matrix-dim:rgba(0,255,65,.25);
+  --ink:#E8F4FF; --ink-dim:#8FA3BF; --ink-faint:#5B6C87;
+  --edge:rgba(0,240,255,.22); --edge-soft:rgba(0,240,255,.10);
+  --font-cn:"PingFang SC","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono","JetBrains Mono",Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --scale:1;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--void); color:var(--ink);
+  font-family:var(--font-cn); font-size:15px; line-height:1.7;
+  overflow-x:hidden; -webkit-font-smoothing:antialiased;
+}
+body.matrix-mode{--edge:rgba(0,255,65,.28)}
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after{
+  animation-duration:.001ms!important; animation-iteration-count:1!important;
+  transition-duration:.001ms!important; scroll-behavior:auto!important;
+}
+button{font-family:inherit; cursor:pointer}
+button:focus-visible, [tabindex]:focus-visible, input:focus-visible{
+  outline:2px solid var(--cyan); outline-offset:3px;
+}
+.mono{font-family:var(--font-mono)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ============================================================
+   1. Global FX layers
+   ============================================================ */
+#bg-canvas,#rain-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#bg-canvas{opacity:.7}
+#rain-canvas{opacity:0;transition:opacity .6s var(--ease);z-index:1}
+body.matrix-mode #rain-canvas{opacity:.28}
+.scanlines{position:fixed;inset:0;z-index:90;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.055) 2px 3px);
+  mix-blend-mode:multiply}
+.vignette{position:fixed;inset:0;z-index:89;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(2,3,10,.55) 100%)}
+.aurora{position:fixed;inset:-20%;z-index:0;pointer-events:none;opacity:.5;
+  background:
+    radial-gradient(38% 30% at 18% 22%,rgba(0,240,255,.10),transparent 70%),
+    radial-gradient(32% 28% at 82% 68%,rgba(157,0,255,.11),transparent 70%),
+    radial-gradient(30% 24% at 60% 12%,rgba(255,42,109,.06),transparent 70%);
+  animation:auroraDrift 24s ease-in-out infinite alternate}
+@keyframes auroraDrift{to{transform:translate3d(2%,-2%,0) scale(1.05)}}
+.cursor-glow{position:fixed;width:420px;height:420px;border-radius:50%;pointer-events:none;z-index:2;
+  background:radial-gradient(circle,rgba(0,240,255,.055),transparent 68%);
+  transform:translate(-50%,-50%);will-change:transform;opacity:0;transition:opacity .4s}
+body:not(.reduce-motion) .cursor-glow{opacity:1}
+main,header.toolbar,header.rail,footer{position:relative;z-index:5}
+
+/* ============================================================
+   2. Toolbar & Scale rail
+   ============================================================ */
+.toolbar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding:10px 18px;background:linear-gradient(180deg,rgba(5,6,15,.96),rgba(5,6,15,.72));
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--edge)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-family:var(--font-mono);
+  font-size:12px;letter-spacing:.12em;color:var(--ink-dim)}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);
+  animation:pulse 2.4s infinite}
+@keyframes pulse{50%{opacity:.35;box-shadow:0 0 4px var(--cyan)}}
+.tool-btn{position:relative;background:rgba(0,240,255,.05);border:1px solid var(--edge);
+  color:var(--ink-dim);font-size:12px;font-family:var(--font-mono);letter-spacing:.06em;
+  padding:7px 12px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+  transition:all .2s var(--ease);overflow:hidden;white-space:nowrap}
+.tool-btn:hover,.tool-btn[aria-pressed="true"]{color:var(--void);background:var(--cyan);
+  box-shadow:0 0 18px rgba(0,240,255,.35)}
+.tool-btn .eq{display:inline-flex;gap:2px;align-items:center;height:11px;margin-right:6px;vertical-align:-1px}
+.tool-btn .eq i{display:block;width:2px;background:currentColor;height:4px;border-radius:1px}
+body:not(.music-on) .tool-btn .eq i{animation:none!important;height:3px!important}
+body.music-on .tool-btn .eq i:nth-child(1){animation:eq 1s infinite}
+body.music-on .tool-btn .eq i:nth-child(2){animation:eq .8s .15s infinite}
+body.music-on .tool-btn .eq i:nth-child(3){animation:eq 1.1s .3s infinite}
+@keyframes eq{50%{height:11px}}
+.rail{position:sticky;top:53px;z-index:58;display:flex;gap:0;overflow-x:auto;
+  background:rgba(5,6,15,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--edge-soft);
+  scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail-item{flex:1 0 auto;min-width:120px;text-align:center;padding:9px 10px;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--ink-faint);
+  border-right:1px solid var(--edge-soft);transition:all .25s var(--ease);white-space:nowrap}
+.rail-item:last-child{border-right:0}
+.rail-item .num{color:var(--cyan);margin-right:6px}
+.rail-item.active{color:var(--ink);background:linear-gradient(180deg,rgba(0,240,255,.10),transparent);
+  box-shadow:inset 0 -2px 0 var(--cyan)}
+.rail-item[data-scale="4"].active{box-shadow:inset 0 -2px 0 var(--matrix)}
+.rail-item[data-scale="4"].active .num{color:var(--matrix)}
+
+/* ============================================================
+   3. Layout primitives
+   ============================================================ */
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
+section{padding:96px 0 40px;position:relative}
+.section-head{display:flex;align-items:flex-end;gap:16px;margin-bottom:34px;flex-wrap:wrap}
+.section-idx{font-family:var(--font-mono);font-size:12px;color:var(--cyan);letter-spacing:.16em;
+  border:1px solid var(--edge);padding:4px 10px;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%)}
+.section-title{font-size:clamp(24px,4vw,40px);font-weight:600;margin:0;line-height:1.2;letter-spacing:.01em}
+.section-title .en{display:block;font-family:var(--font-mono);font-size:.42em;color:var(--ink-faint);
+  letter-spacing:.22em;font-weight:400;margin-top:8px}
+.section-note{margin-left:auto;max-width:380px;font-size:13px;color:var(--ink-dim)}
+.panel{position:relative;background:var(--panel);border:1px solid var(--edge);
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);
+  backdrop-filter:blur(10px)}
+.panel::before,.panel::after{content:"";position:absolute;width:9px;height:9px;pointer-events:none}
+.panel::before{top:6px;left:6px;border-top:1px solid var(--cyan);border-left:1px solid var(--cyan)}
+.panel::after{bottom:6px;right:6px;border-bottom:1px solid var(--cyan);border-right:1px solid var(--cyan)}
+.tag{display:inline-block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
+  color:var(--cyan);border:1px solid var(--edge);padding:2px 7px;margin-bottom:12px}
+
+/* ============================================================
+   4. Boot + Hero
+   ============================================================ */
+#boot{position:fixed;inset:0;z-index:200;background:var(--void);display:flex;align-items:center;
+  justify-content:center;flex-direction:column;gap:22px;transition:opacity .7s var(--ease)}
+#boot.hidden{opacity:0;pointer-events:none}
+.boot-log{font-family:var(--font-mono);font-size:13px;color:var(--matrix);width:min(560px,86vw);
+  min-height:170px;white-space:pre-wrap;line-height:1.9;text-shadow:0 0 8px rgba(0,255,65,.4)}
+.boot-log .ok{color:var(--cyan)}
+.boot-rabbit{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:var(--ink-faint);
+  border:1px solid var(--edge);padding:9px 18px;background:none;
+  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);opacity:0;transition:opacity .5s}
+.boot-rabbit.show{opacity:1;color:var(--cyan)}
+.pill-choice{display:none;gap:20px;flex-wrap:wrap;justify-content:center}
+.pill-choice.show{display:flex}
+.pill{width:190px;padding:18px 16px;background:rgba(10,16,32,.8);border:1px solid var(--edge);
+  color:var(--ink);text-align:center;transition:all .3s var(--ease);
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.pill:hover{transform:translateY(-4px)}
+.pill .orb{width:36px;height:36px;border-radius:50%;margin:0 auto 12px}
+.pill.red .orb{background:radial-gradient(circle at 34% 30%,#ff6b8b,#c1003a);
+  box-shadow:0 0 24px rgba(255,42,109,.5)}
+.pill.blue .orb{background:radial-gradient(circle at 34% 30%,#5ce4ff,#0066aa);
+  box-shadow:0 0 24px rgba(0,240,255,.45)}
+.pill b{display:block;font-size:15px;margin-bottom:6px}
+.pill small{display:block;color:var(--ink-dim);font-size:12px;line-height:1.5}
+
+.hero{min-height:88vh;display:flex;align-items:center;padding-top:120px}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center;width:100%}
+.glitch{position:relative;display:inline-block;font-size:clamp(38px,6.4vw,78px);font-weight:700;
+  line-height:1.05;letter-spacing:-.02em;
+  background:linear-gradient(100deg,#fff 8%,var(--cyan) 42%,var(--violet) 72%,#fff 96%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 22px rgba(0,240,255,.28))}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0;
+  -webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;pointer-events:none}
+.glitch::before{background:linear-gradient(90deg,var(--magenta),transparent);animation:glitchA 7s infinite}
+.glitch::after{background:linear-gradient(270deg,var(--cyan),transparent);animation:glitchB 7s infinite}
+@keyframes glitchA{0%,92%,100%{opacity:0;transform:none}93%{opacity:.7;transform:translate(-3px,1px)}
+  95%{opacity:.5;transform:translate(3px,-1px)}97%{opacity:0}}
+@keyframes glitchB{0%,93%,100%{opacity:0;transform:none}94%{opacity:.6;transform:translate(3px,-2px)}
+  96%{opacity:.4;transform:translate(-2px,1px)}98%{opacity:0}}
+.hero .big-q{font-size:clamp(20px,2.6vw,30px);font-weight:500;margin:24px 0 12px;line-height:1.45}
+.hero .lead{color:var(--ink-dim);max-width:520px;font-size:14px}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.hero-meta span{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--ink-faint);
+  border:1px solid var(--edge-soft);padding:5px 9px}
+.grid-floor{position:absolute;left:0;right:0;bottom:-40px;height:260px;perspective:520px;pointer-events:none;opacity:.30}
+.grid-floor i{position:absolute;inset:-80% -20% -60%;display:block;
+  background-image:linear-gradient(var(--edge-soft) 1px,transparent 1px),linear-gradient(90deg,var(--edge-soft) 1px,transparent 1px);
+  background-size:52px 52px;transform:rotateX(66deg);transform-origin:50% 100%;
+  animation:floorMove 8s linear infinite}
+@keyframes floorMove{to{background-position:0 52px,52px 0}}
+
+.comment-card{padding:18px 18px 14px}
+.card-head{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.1em;color:var(--ink-faint);padding-bottom:10px;border-bottom:1px solid var(--edge-soft)}
+.comment{display:flex;gap:10px;padding:12px 0;border-bottom:1px dashed rgba(143,163,191,.14)}
+.comment:last-of-type{border-bottom:0}
+.avatar{width:30px;height:30px;border-radius:50%;flex:none;background:linear-gradient(135deg,#17324a,#0b1826);
+  border:1px solid var(--edge);display:grid;place-items:center;font-family:var(--font-mono);font-size:11px;color:var(--cyan)}
+.comment .body{flex:1;min-width:0}
+.comment .name{font-size:12px;color:var(--ink-dim);margin-bottom:3px}
+.comment .txt{font-size:13px;line-height:1.5}
+.comment .likes{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint);white-space:nowrap}
+.comment.hot .txt{color:var(--majority)}
+.comment.min .txt{color:var(--minority)}
+.comment.folded{opacity:.42;filter:grayscale(.8)}
+.comment.folded .txt{text-decoration:line-through;text-decoration-color:rgba(143,163,191,.5)}
+.video-mock{margin-top:14px;padding:0;overflow:hidden}
+.vm-screen{position:relative;height:150px;background:
+  radial-gradient(circle at 30% 40%,rgba(0,240,255,.14),transparent 55%),
+  radial-gradient(circle at 72% 62%,rgba(157,0,255,.14),transparent 55%),#070b18;
+  display:grid;place-items:center}
+.vm-ring{width:74px;height:74px;border-radius:50%;border:1px solid var(--cyan);
+  display:grid;place-items:center;box-shadow:0 0 30px rgba(0,240,255,.22),inset 0 0 22px rgba(0,240,255,.08)}
+.vm-ring::after{content:"";border-left:16px solid var(--cyan);border-top:10px solid transparent;
+  border-bottom:10px solid transparent;margin-left:5px}
+.vm-bar{display:flex;align-items:center;gap:10px;padding:9px 12px;background:rgba(4,7,16,.9);
+  font-family:var(--font-mono);font-size:10px;color:var(--ink-dim)}
+.vm-track{flex:1;height:3px;background:rgba(143,163,191,.2);position:relative;overflow:hidden}
+.vm-track i{position:absolute;left:0;top:0;bottom:0;width:32%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.vm-note{font-size:10px;color:var(--ink-faint);padding:0 12px 10px;background:rgba(4,7,16,.9)}
+
+/* ============================================================
+   5. Theory modules
+   ============================================================ */
+.theory-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.theory-card{padding:24px;min-height:280px;transition:transform .3s var(--ease),box-shadow .3s var(--ease);
+  opacity:0;transform:translateY(22px)}
+.theory-card.in{opacity:1;transform:none}
+.theory-card:hover{transform:translateY(-6px);box-shadow:0 12px 40px rgba(0,240,255,.10)}
+.theory-card h3{font-size:18px;margin:4px 0 6px}
+.theory-card .en{font-family:var(--font-mono);font-size:10px;color:var(--cyan);letter-spacing:.1em;margin-bottom:14px}
+.theory-card p{font-size:13px;color:var(--ink-dim)}
+.theory-vis{height:116px;margin:12px 0 16px;position:relative}
+.reveal-btn{margin-top:10px;background:none;border:1px solid var(--edge);color:var(--matrix);
+  padding:6px 10px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;
+  transition:all .2s var(--ease)}
+.reveal-btn:hover{background:var(--matrix-dim)}
+.reveal-text{display:none;margin-top:10px;padding:10px;border-left:2px solid var(--matrix);
+  background:rgba(0,255,65,.045);font-size:12px;color:#b8ffcb}
+.reveal-text.show{display:block;animation:revealIn .5s var(--ease)}
+@keyframes revealIn{from{opacity:0;filter:blur(6px)}}
+
+/* ============================================================
+   6. Silent city
+   ============================================================ */
+.city-shell{padding:20px}
+.city-stage{position:relative;height:440px;overflow:hidden;border:1px solid var(--edge-soft);background:#04070f}
+#city-canvas{position:absolute;inset:0;width:100%;height:100%}
+#city-people{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.person{cursor:pointer;transition:opacity .3s}
+.person .halo{opacity:0;transition:opacity .25s}
+.person:hover .halo,.person:focus-visible .halo{opacity:1}
+.person .body-dot{transition:transform .4s var(--ease),fill .4s}
+.person.spoken .body-dot{transform-box:fill-box;transform-origin:center;transform:scale(1.16)}
+.person.silent .body-dot{transform-box:fill-box;transform-origin:center;transform:scale(.82)}
+.person.bubble .bubble-g,.person:hover .bubble-g,.person:focus-visible .bubble-g{opacity:1}
+.bubble-g{opacity:0;transition:opacity .3s}
+body.city-reveal .city-stage{filter:sepia(.18) hue-rotate(-12deg) saturate(1.12);transition:filter .8s var(--ease)}
+.glitch-burst{animation:burst .14s steps(2) 2}
+@keyframes burst{0%{filter:none;transform:none}
+  25%{filter:drop-shadow(4px 0 var(--magenta)) drop-shadow(-4px 0 var(--cyan));transform:translateX(3px)}
+  60%{filter:drop-shadow(-5px 0 var(--cyan)) drop-shadow(5px 0 var(--violet));transform:translateX(-4px)}
+  100%{filter:none;transform:none}}
+body.anti-mode .deck-stage{box-shadow:inset 0 0 60px rgba(0,255,65,.12)}
+.bubble-g rect{fill:rgba(8,14,28,.92);stroke:var(--cyan);stroke-width:.8}
+.bubble-g text{font-size:9px;fill:var(--ink)}
+.city-hud{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.meter{padding:12px 14px}
+.meter .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--ink-dim);
+  display:flex;justify-content:space-between;margin-bottom:8px}
+.meter .lbl b{font-size:15px;color:var(--acid);text-shadow:0 0 10px rgba(232,255,90,.35)}
+.meter .track{height:6px;background:rgba(143,163,191,.14);position:relative;overflow:hidden}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;transition:width .5s var(--ease)}
+.meter.belong .fill{background:linear-gradient(90deg,var(--violet),var(--magenta));box-shadow:0 0 10px var(--magenta)}
+.meter.express .fill{background:linear-gradient(90deg,var(--minority),var(--cyan));box-shadow:0 0 10px var(--cyan)}
+.city-ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.btn{background:rgba(0,240,255,.06);border:1px solid var(--edge);color:var(--cyan);
+  padding:9px 15px;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;
+  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);transition:all .2s var(--ease)}
+.btn:hover{background:var(--cyan);color:var(--void);box-shadow:0 0 18px rgba(0,240,255,.32)}
+.btn.warn{color:var(--magenta);border-color:rgba(255,42,109,.35)}
+.btn.warn:hover{background:var(--magenta);color:var(--void);box-shadow:0 0 18px rgba(255,42,109,.32)}
+.btn.matrix{color:var(--matrix);border-color:rgba(0,255,65,.35)}
+.btn.matrix:hover{background:var(--matrix);color:var(--void);box-shadow:0 0 18px rgba(0,255,65,.32)}
+.btn:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
+.btn:disabled:hover{background:none;color:inherit;box-shadow:none}
+.city-toast{margin-left:auto;font-size:12px;color:var(--acid);opacity:0;transition:opacity .3s}
+.city-toast.show{opacity:1}
+
+/* ============================================================
+   7. Observation deck
+   ============================================================ */
+.deck-grid{display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start}
+.stage{padding:18px;min-height:480px}
+.deck-stage{position:relative;width:100%;aspect-ratio:1.42;min-height:320px;overflow:hidden;border:1px solid var(--edge-soft)}
+#deck-svg{position:absolute;inset:0;width:100%;height:100%}
+#gravity-canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
+.deck-side{display:flex;flex-direction:column;gap:16px}
+.control-panel{padding:18px}
+.ctrl-row{margin-bottom:16px}
+.ctrl-row:last-child{margin-bottom:0}
+.ctrl-label{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-dim);margin-bottom:7px}
+.ctrl-label b{font-family:var(--font-mono);color:var(--acid);font-weight:400}
+input[type=range]{width:100%;height:4px;-webkit-appearance:none;appearance:none;background:linear-gradient(90deg,var(--cyan) var(--pct,50%),rgba(143,163,191,.18) var(--pct,50%));
+  border-radius:0;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--cyan);
+  border:2px solid var(--void);box-shadow:0 0 12px var(--cyan);cursor:pointer;border-radius:50%}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--cyan);border:2px solid var(--void);
+  box-shadow:0 0 12px var(--cyan);cursor:pointer;border-radius:50%}
+.transport{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.transport .btn{flex:1;min-width:60px;text-align:center;padding:8px 6px}
+.timeline{display:flex;align-items:center;gap:8px;margin:12px 0}
+.timeline input{flex:1}
+.timeline .stepnum{font-family:var(--font-mono);font-size:11px;color:var(--acid);min-width:54px;text-align:right}
+.preset-row{display:flex;gap:6px;flex-wrap:wrap}
+.preset-row .btn{padding:6px 9px;font-size:10px}
+.readouts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px}
+.readout{padding:8px 0;border-bottom:1px solid var(--edge-soft)}
+.readout .k{font-family:var(--font-mono);font-size:9px;color:var(--ink-faint);letter-spacing:.08em}
+.readout .v{font-family:var(--font-mono);font-size:20px;color:var(--acid);text-shadow:0 0 12px rgba(232,255,90,.25);margin-top:2px}
+.thermo{height:6px;background:linear-gradient(90deg,var(--cyan),var(--majority),var(--magenta));margin-top:6px;position:relative}
+.thermo i{position:absolute;top:-3px;width:2px;height:12px;background:#fff;box-shadow:0 0 8px #fff;transition:left .4s var(--ease)}
+.explain-card{padding:16px;min-height:150px}
+.explain-card .who{font-family:var(--font-mono);font-size:10px;color:var(--violet);margin-bottom:8px}
+.explain-card .why{font-size:13px;line-height:1.65;color:var(--ink)}
+.explain-card .empty{color:var(--ink-faint);font-size:12px}
+#leader-line{position:fixed;inset:0;pointer-events:none;z-index:55;overflow:visible}
+.scale-note{font-size:11px;color:var(--ink-faint);font-family:var(--font-mono);margin-top:10px;line-height:1.6}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:11px;color:var(--ink-dim)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+
+/* ============================================================
+   8. Extension
+   ============================================================ */
+.field-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.field-card{padding:0;overflow:hidden}
+.field-card .img{height:120px;position:relative;background:#080d1a}
+.field-card .img svg{width:100%;height:100%}
+.field-card .txt{padding:16px}
+.field-card h4{margin:0 0 8px;font-size:15px}
+.field-card p{margin:0;font-size:12px;color:var(--ink-dim)}
+.critique{margin-top:22px;padding:20px}
+.critique h4{margin:0 0 12px;font-size:16px}
+.critique ul{margin:0;padding-left:18px;color:var(--ink-dim);font-size:13px;line-height:1.9}
+.flip-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.flip{perspective:800px;height:170px;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+.flip-inner{position:relative;width:100%;height:100%;transition:transform .6s var(--ease);transform-style:preserve-3d}
+.flip.flipped .flip-inner{transform:rotateY(180deg)}
+.flip-face{position:absolute;inset:0;backface-visibility:hidden;padding:16px;border:1px solid var(--edge);
+  background:var(--panel-hi);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.flip-face.back{transform:rotateY(180deg);border-color:rgba(157,0,255,.4);background:rgba(20,8,36,.9)}
+.flip-face .k{font-family:var(--font-mono);font-size:10px;color:var(--cyan);letter-spacing:.1em}
+.flip-face h5{margin:10px 0 6px;font-size:15px}
+.flip-face p{margin:0;font-size:12px;color:var(--ink-dim);line-height:1.55}
+.quiz-wrap{margin-top:22px;padding:22px;max-width:820px}
+.quiz-q{margin-bottom:22px}
+.quiz-q:last-of-type{margin-bottom:0}
+.quiz-q .qtext{font-size:14px;margin-bottom:10px}
+.quiz-q .qtext .qn{font-family:var(--font-mono);color:var(--cyan);margin-right:8px}
+.opt{display:block;width:100%;text-align:left;padding:9px 12px;margin:5px 0;font-size:13px;
+  background:rgba(8,14,28,.6);border:1px solid var(--edge-soft);color:var(--ink-dim);transition:all .2s}
+.opt:hover{border-color:var(--edge);color:var(--ink)}
+.opt.correct{border-color:var(--matrix);color:#aaffc4;background:rgba(0,255,65,.07)}
+.opt.wrong{border-color:var(--magenta);color:#ff9fb8;background:rgba(255,42,109,.07)}
+.feedback{display:none;font-size:12px;margin-top:7px;padding:8px 10px;border-left:2px solid var(--cyan);
+  background:rgba(0,240,255,.05);color:var(--ink-dim)}
+.feedback.show{display:block}
+.quiz-score{margin-top:16px;padding-top:16px;border-top:1px solid var(--edge);font-size:14px;color:var(--acid)}
+
+/* ============================================================
+   9. Footer
+   ============================================================ */
+.ticker{overflow:hidden;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);
+  background:rgba(4,7,16,.8);padding:8px 0;margin-top:60px}
+.ticker div{display:flex;gap:40px;white-space:nowrap;width:max-content;animation:tick 28s linear infinite;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--ink-faint)}
+.ticker b{color:var(--cyan);font-weight:400}
+@keyframes tick{to{transform:translateX(-50%)}}
+footer{padding:40px 0 70px}
+.refs{font-size:12px;color:var(--ink-faint);line-height:1.9}
+.refs h4{color:var(--ink-dim);font-size:13px;margin:0 0 8px}
+.disclaimer{display:inline-block;margin-top:18px;padding:6px 12px;border:1px solid rgba(255,42,109,.35);
+  color:var(--magenta);font-family:var(--font-mono);font-size:10px;letter-spacing:.1em}
+
+/* ============================================================
+   10. Responsive
+   ============================================================ */
+@media(max-width:1100px){
+  .hero-grid{grid-template-columns:1fr;gap:26px}
+  .deck-grid{grid-template-columns:1fr}
+  .theory-grid{grid-template-columns:1fr 1fr}
+  .flip-grid{grid-template-columns:1fr 1fr}
+  .field-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:700px){
+  section{padding:66px 0 24px}
+  .wrap{padding:0 15px}
+  .toolbar{padding:8px 12px;gap:5px}
+  .brand{font-size:10px;width:100%;margin-bottom:2px}
+  .tool-btn{font-size:10px;padding:6px 8px}
+  .rail{top:70px}
+  .rail-item{min-width:92px;font-size:10px;padding:8px 6px}
+  .hero{min-height:auto;padding-top:100px}
+  .section-note{margin-left:0}
+  .theory-grid,.field-grid,.flip-grid,.city-hud{grid-template-columns:1fr}
+  .city-stage{height:340px}
+  .grid-floor{display:none}
+  .readouts{grid-template-columns:1fr 1fr}
+  .cursor-glow{display:none}
+}
+@media(max-width:430px){
+  .tool-btn{font-size:9px;padding:5px 6px}
+  .deck-stage{min-height:250px}
+  .pill{width:150px}
+}
+</style>
+</head>
+<body data-page-node-id="O5eDtADDDMcF9zRo1qpHkY">
+
+<canvas id="bg-canvas" aria-hidden="true" data-page-node-id="hB0hvcD33I73OvvEOUysWF"></canvas>
+<canvas id="rain-canvas" aria-hidden="true" data-page-node-id="GmYGXexvm3XHVD1ZoPvmMC"></canvas>
+<div class="aurora" aria-hidden="true" data-page-node-id="k83XmFSxhoyhJDGaCPMz0o"></div>
+<div class="scanlines" aria-hidden="true" data-page-node-id="6yFUf8pQVkAxlhckFtdqlk"></div>
+<div class="vignette" aria-hidden="true" data-page-node-id="CmL0M2dqKMkEvospSdDgnf"></div>
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true" data-page-node-id="a79dSgJsjAmt6mSsY8jSNA"></div>
+
+<!-- ============ BOOT ============ -->
+<div id="boot" role="dialog" aria-label="system boot" data-page-node-id="IsxxHLkmG7Cc8JM71pvP2G">
+  <div class="boot-log" id="bootLog" aria-live="polite" data-page-node-id="QG03BaLiiBM1yG9wMvmT1P"></div>
+  <button class="boot-rabbit" id="bootRabbit" data-i18n="bootRabbit" data-page-node-id="cqaHpOD0YJ3EFTDegbN65R">FOLLOW THE WHITE RABBIT →</button>
+  <div class="pill-choice" id="pillChoice" data-page-node-id="g4CknlE5loIjIJLgkxm4O3">
+    <button class="pill red" id="pillRed" aria-label="red pill" data-page-node-id="USi029VXCADL7f3bWjSmEA">
+      <span class="orb" data-page-node-id="qQDmDYJ7OBJD2eSOy9bRZE"></span><b data-i18n="redPill" data-page-node-id="xiKTtnb8VKs2rtP9XIh2LP">红丸 · 觉醒</b><small data-i18n="redPillDesc" data-page-node-id="RU4iJWTCkkt9xv8olUt1TD">看清真相并开口，进入觉醒者路径</small>
+    </button>
+    <button class="pill blue" id="pillBlue" aria-label="blue pill" data-page-node-id="BUxD52r4CRZsDEIDAiQJ0N">
+      <span class="orb" data-page-node-id="DF32I9YfECtfTyRLtgbSjZ"></span><b data-i18n="bluePill" data-page-node-id="37jI2SXyBLpAQ4gZg22NpT">蓝丸 · 顺从</b><small data-i18n="bluePillDesc" data-page-node-id="2SFVcVGowYGzOdGggnrGFB">回到舒适的沉默，进入顺从者路径</small>
+    </button>
+  </div>
+</div>
+
+<!-- ============ TOOLBAR ============ -->
+<header class="toolbar" data-page-node-id="tuoJOkvsZZGOFbKYB06x4C">
+  <div class="brand" data-page-node-id="Z3CBlHTh9V6vH2hQeCYqEq"><span class="dot" data-page-node-id="qhiDjI2y8yhGuy5EMXF9ht"></span><span data-page-node-id="RJ4GcpQHiXMvGATzWiYfp5">S.O.S // OBSERVATION TERMINAL v4.0</span></div>
+  <button class="tool-btn" id="langBtn" aria-label="switch language" data-page-node-id="hz9tuWsTF3dygblTU2hRqI">中 / EN</button>
+  <button class="tool-btn" id="musicBtn" aria-pressed="false" aria-label="toggle music" data-page-node-id="kFaEnbko5gExBXsChQidcI">
+    <span class="eq" data-page-node-id="cn8wAqzo0b5o4Yx6kAhJOA"><i data-page-node-id="RJULriFph1ucc6pACGeu8r"></i><i data-page-node-id="aqe3guh3mNIYwQQsepsPGL"></i><i data-page-node-id="cbb1giAZTn9QPFENVHUW3k"></i></span><span data-i18n="music" data-page-node-id="FsCrDaAZOAQdxofPkmiBaR">音乐 OFF</span>
+  </button>
+  <button class="tool-btn" id="sfxBtn" aria-pressed="false" aria-label="toggle sound effects" data-page-node-id="ZXcasA24A0iF78MKOfr17N">
+    <span data-i18n="sfx" data-page-node-id="DHdMiHxOyZBW5jyQlszOwx">音效 OFF</span>
+  </button>
+  <button class="tool-btn" id="matrixBtn" aria-pressed="false" aria-label="toggle matrix mode" data-page-node-id="y3Atfe7X1GtlPRCnEXBfce">MATRIX</button>
+  <button class="tool-btn" id="motionBtn" aria-pressed="false" aria-label="reduce motion" data-page-node-id="nVGeEYb3tgH8BdVsp8sAWY">
+    <span data-i18n="motion" data-page-node-id="8hzS8SXipb0S073fQtGMoS">降动效 OFF</span>
+  </button>
+</header>
+
+<!-- ============ SCALE RAIL ============ -->
+<header class="rail" id="rail" role="tablist" data-page-node-id="nnAMGPiubXEtXIY7iYC0Rs">
+  <button class="rail-item active" data-scale="1" role="tab" aria-selected="true" data-page-node-id="7yvxyJZ8WQnkjndNy8REDK"><span class="num" data-page-node-id="EgJeUXv3jpNLRiWf6Y9VGY">01</span><span data-i18n="scale1" data-page-node-id="bDbUtAxSfjldEVqRJ70Glx">街道 STREET</span></button>
+  <button class="rail-item" data-scale="2" role="tab" aria-selected="false" data-page-node-id="yh4YUuk5GdWoR9vkLqrNvs"><span class="num" data-page-node-id="zVVeREy8TAaWTMkouRXNpg">02</span><span data-i18n="scale2" data-page-node-id="60r83jfZDXiJxA5RCbqxW5">人群 CROWD</span></button>
+  <button class="rail-item" data-scale="3" role="tab" aria-selected="false" data-page-node-id="KBhFIxJ8cfsSijPjNt1BAl"><span class="num" data-page-node-id="2Rtpj0DB5316WgA1mDOL68">03</span><span data-i18n="scale3" data-page-node-id="E2bLCSDQr3xK39HkJ2f5qa">网络 NETWORK</span></button>
+  <button class="rail-item" data-scale="4" role="tab" aria-selected="false" data-page-node-id="J74ZPKNeu3VMhkwZuiMy9B"><span class="num" data-page-node-id="osIVRbkZOoUFLdt43J4SwL">04</span><span data-i18n="scale4" data-page-node-id="Fh8ilsKKdb2YDeoDWStVxw">宇宙 COSMOS</span></button>
+</header>
+
+<main data-page-node-id="egOvomMWqEshQrfbA8RCFN">
+<!-- ============ HERO ============ -->
+<section class="hero" id="sec-hero" data-page-node-id="FWEQPlKwZE1oDrq8NlCGro">
+  <div class="grid-floor" aria-hidden="true" data-page-node-id="csLevWseJ2Zxsgq5WCBZXo"><i data-page-node-id="u1NPt7HhLC386cHew9ixZM"></i></div>
+  <div class="wrap hero-grid" data-page-node-id="8UKhmnqeHkW64XDITxVqWI">
+    <div data-page-node-id="eBlIK02GMrBqREmfqKzjKM">
+      <span class="tag" data-page-node-id="Bm0EvMSRDDa84CxuVb6AdO">PUBLIC OPINION OBSERVATORY // 001</span>
+      <h1 class="glitch" data-text="沉默的螺旋" data-i18n="heroTitle" data-page-node-id="ZRETBD0SEX7XJDlKsXhBIJ">沉默的螺旋</h1>
+      <div style="font-family:var(--font-mono);color:var(--ink-faint);letter-spacing:.24em;font-size:12px;margin-top:10px" data-i18n="heroEn" data-page-node-id="uqD5qP5ymrYvdE1nyVYlqV">THE SPIRAL OF SILENCE · 1974</div>
+      <p class="big-q" data-i18n="heroQ" data-page-node-id="50ERTOuucAQ892V8nmXlsq">为什么越来越多人不敢发声？</p>
+      <p class="lead" data-i18n="heroLead" data-page-node-id="HeQTQZRVX4tC0sbJBCUVaR">伊丽莎白·诺尔-诺依曼发现：当人们感到自己的观点属于少数，就会因害怕孤立而选择沉默。沉默让多数意见显得更强大，进而迫使更多人闭嘴——一个不断收紧的螺旋。现在，你将成为操作员，亲手拨动这场舆论实验。</p>
+      <div class="hero-meta" data-page-node-id="KePEZd4PffQV6HKen8Cw54">
+        <span data-i18n="meta1" data-page-node-id="Erdm8gYrW0QVHmTFVFX8kO">ELISABETH NOELLE-NEUMANN</span>
+        <span data-page-node-id="Snz1BZoRw8icZZTB3CNzEi">WESTERN GERMANY · 1974</span>
+        <span data-i18n="meta2" data-page-node-id="TZERi1VDBTeJ5nCtvRRi7c">COMMUNICATION THEORY</span>
+      </div>
+    </div>
+    <div data-page-node-id="D49yAxEjKoKBMHI2SCZtfz">
+      <div class="panel comment-card" data-page-node-id="kkxrG9rHVBa6zwt65SVGB0">
+        <div class="card-head" data-page-node-id="9wEn4TIrWTg51kRRESMXir"><span data-i18n="feedTitle" data-page-node-id="K2NzvZJ496Qo4ipIrCBJAy">PUBLIC FEED / 舆论现场</span><span class="mono" data-page-node-id="KqrwnsiKW8rOk7uIne1IZ2">LIVE ●</span></div>
+        <div class="comment hot" data-page-node-id="VOukTLEBM7QSoOKUH0yabV">
+          <div class="avatar" data-page-node-id="sCltgURUgq5yY7HeKVMYUq">A</div>
+          <div class="body" data-page-node-id="e7lbxhbBAnWDB0tBnJklgA"><div class="name" data-page-node-id="MTIalNJQqK34J3Swg2gBEs">@anon_4417</div><div class="txt" data-i18n="cmt1" data-page-node-id="mjbsXjezO9pmmnpHWSh9pm">这事我完全支持，说出了大家的心声！</div></div>
+          <div class="likes" data-page-node-id="TAFsvqBnDvhVyjMIIwOyVJ">▲ 12.8k</div>
+        </div>
+        <div class="comment hot" data-page-node-id="AY8lJJFAEqW4ibbv0QrSqq">
+          <div class="avatar" data-page-node-id="GaCk9hMx15GwJ1ECfvnCKc">B</div>
+          <div class="body" data-page-node-id="fSErBMsF30BCi1fGcH7YOB"><div class="name" data-page-node-id="BCwfpiPQwsnAVjHVv6veVW">@city_walker</div><div class="txt" data-i18n="cmt2" data-page-node-id="6JNjeCz2zNrI2tYDVvBW6c">同意楼上，这已经是不用说的事实了。</div></div>
+          <div class="likes" data-page-node-id="6OqOrrGfT2Snf0tUms17Wn">▲ 9.4k</div>
+        </div>
+        <div class="comment min" data-page-node-id="UbsnrfRGOV6dCxfQ9P4UWM">
+          <div class="avatar" data-page-node-id="BPdpWpRF8NHkCW38LRMTE5">C</div>
+          <div class="body" data-page-node-id="wl05HKF0ItYqbj72tASdAT"><div class="name" data-page-node-id="Uwcl8ljQN7QHSnkCRjyYPk">@silent_vo</div><div class="txt" data-i18n="cmt3" data-page-node-id="bHY0EjrW7qz9r6PT4257t3">其实……我看到的资料和这个不太一样。</div></div>
+          <div class="likes" data-page-node-id="8pEwx6Xj6VoUZVaesKKiuE">▲ 23</div>
+        </div>
+        <div class="comment folded" data-page-node-id="zAryepUF3yd69fNUhQ7k9k">
+          <div class="avatar" data-page-node-id="KHCc95mxue41yqZyDhuuHi">D</div>
+          <div class="body" data-page-node-id="nbNmdwmhLJsUjS4DVtD3F4"><div class="name" data-page-node-id="YWQHVwaZrQekOE6oogGxCE">@hidden_02</div><div class="txt" data-i18n="cmt4" data-page-node-id="H2JcGSsvG0jUo2G2Wyk2CZ">被折叠的少数意见 · 3 条回复已隐藏</div></div>
+          <div class="likes" data-page-node-id="bqSPN8kvDRWuLFBYXjd0RK">—</div>
+        </div>
+      </div>
+      <div class="panel video-mock" data-page-node-id="xAojXt9DNK6r7bR9mM1phb">
+        <div class="vm-screen" data-page-node-id="xbT1CExNpCPGaJT2xMZjDl">
+          <div class="vm-ring" role="img" aria-label="play" data-page-node-id="pJ1am5l4WKJD3JlRcNnAkC"></div>
+        </div>
+        <div class="vm-bar" data-page-node-id="ZCG6ZGgdBAC91fovgF4egd"><span data-page-node-id="wIIZ4hN6chQKYaHOmF5KmS">▶</span><span class="mono" data-page-node-id="F40zy9JHcRcMtG0K5shoqB">00:00</span><div class="vm-track" data-page-node-id="WeTMGjPNUfBLduovOv0lvu"><i data-page-node-id="N5rH4JHu6bqASjYtlxeS8E"></i></div><span class="mono" data-page-node-id="TXjDP3G28epbFnfCSw4XMO">01:24</span><span data-page-node-id="4fE4aBCWEwtO6pcV3JUOOQ">♪</span></div>
+        <div class="vm-note" data-i18n="videoNote" data-page-node-id="HiDrUGZciSyszgxIHPNjHO">▸ 视频位：此处可替换为 60–90 秒讲解视频（mp4 / iframe），替换方法见代码注释</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ THEORY ============ -->
+<section id="sec-theory" data-scale-section="1" data-page-node-id="sD3PYrGMgHb0u0brs9GyDG">
+  <div class="wrap" data-page-node-id="Ao26i5NYjTHfaiYLBGhm3V">
+    <div class="section-head" data-page-node-id="jroGb0F34ze9YeFtcGeIdk">
+      <span class="section-idx" data-page-node-id="6JGaVMabbRD9hCsRqZD8bS">MOD-01 / 03</span>
+      <h2 class="section-title" data-i18n="theoryTitle" data-page-node-id="CML7mXCp8yDSr4hH2ZFDO4">三个命题<span class="en" data-page-node-id="xRhCOKOwxT7SEMeVWdIgBi">THEORY MODULES</span></h2>
+      <p class="section-note" data-i18n="theoryNote" data-page-node-id="oXgJHrdTlNEZW6CCUccfXm">理论的三个支点：人为什么害怕孤立、如何感知气候、媒体怎样制造"多数"的幻象。</p>
+    </div>
+    <div class="theory-grid" data-page-node-id="GKPwOyLrYPO3uCZd6M5OeF">
+      <div class="panel theory-card" data-page-node-id="HJwtzAkDft5NpVnFi40pw1">
+        <span class="tag" data-page-node-id="hzpG3Nb4dIBQtN8MBOJ4X3">01 / FEAR</span><h3 data-i18n="t1h" data-page-node-id="2Qn8ArbgzfKjSUNNrm1xQU">孤立恐惧</h3><div class="en" data-page-node-id="cHrENnSJoQXxhQpIBunUOk">FEAR OF ISOLATION</div>
+        <div class="theory-vis" data-page-node-id="fMPB2nR2Cmadk5P1x1DhyE">
+          <svg viewBox="0 0 300 116" width="100%" height="100%" aria-hidden="true" data-page-node-id="JvzUhXILTqzmcAmNHr8SoJ">
+            <circle cx="150" cy="58" r="46" fill="none" stroke="#9D00FF" stroke-opacity=".28" stroke-width="1" stroke-dasharray="3 5" data-page-node-id="DxwuW6BvWanCeIWRAeLo5Z"/>
+            <circle cx="150" cy="58" r="33" fill="none" stroke="#00F0FF" stroke-opacity=".22" stroke-width="1" data-page-node-id="O9D7WX5AyUTPpbF85Yogh5"/>
+            <circle cx="150" cy="58" r="8" fill="#00F0FF" data-page-node-id="sVu6Gw42f4Cm9bFBraPzsO"/><circle cx="150" cy="58" r="15" fill="none" stroke="#00F0FF" stroke-opacity=".5" data-page-node-id="zbToMuXHl8qNAlanoMKSyw"/>
+            <g fill="#FF8A3D" data-page-node-id="HBA2ArFWnBmOo2vijy7Eir">
+              <circle cx="150" cy="12" r="4" data-page-node-id="0gMFhvyTLpaAAQu5SPDJFO"/><circle cx="190" cy="58" r="4" data-page-node-id="N2FCGO8mpAC0E5zSExDZ1K"/><circle cx="150" cy="104" r="4" data-page-node-id="ommJqJeyDYrSI7AY2hqW76"/><circle cx="110" cy="58" r="4" data-page-node-id="GnSamzwBYifyFjq7fEpg5D"/>
+              <circle cx="178" cy="30" r="3.5" data-page-node-id="vaSH9pLqQsi9EcKcCDscPG"/><circle cx="178" cy="86" r="3.5" data-page-node-id="DqgnDMiIXWEnzFtX9Cl8Gn"/><circle cx="122" cy="86" r="3.5" data-page-node-id="LsiAG8FC8Z69UuWOUjFVk0"/><circle cx="122" cy="30" r="3.5" data-page-node-id="DclhucIYg9CDQHnHQLvDoD"/>
+            </g>
+            <g fill="#5A6478" data-page-node-id="RsQhDZpZXQfoe3ctTAYmDt"><circle cx="150" cy="24" r="3" data-page-node-id="olqavgBtdtaJCEGcjuXy1q"/><circle cx="164" cy="58" r="3" data-page-node-id="aabUeNwxbMWJOwRj7kjd4C"/><circle cx="150" cy="92" r="3" data-page-node-id="E2o6YHHlcQcwCtBoG8KTBA"/><circle cx="136" cy="58" r="3" data-page-node-id="ePCKHealWmBQnqsuo97Ikh"/></g>
+          </svg>
+        </div>
+        <p data-i18n="t1p" data-page-node-id="lFt8NErFo46qCwmPCzotTu">人天生害怕被群体排斥。当感到自己的观点孤立无援，我们会本能地压低声音——哪怕内心并不认同多数。</p>
+        <button class="reveal-btn" data-reveal="r1" data-i18n="revealBtn" data-page-node-id="vQjnjvxpA3MsIS0cEpzyKw">▸ 真相显影 / REVEAL</button>
+        <div class="reveal-text" id="r1" data-i18n="r1txt" data-page-node-id="DGFX1eGnpxeVwjDjaH4vbk">深层含义：真正让人沉默的，往往不是观点本身，而是"被落下"的恐惧。</div>
+      </div>
+      <div class="panel theory-card" data-page-node-id="ExG0X2tVjH7i0ftQPjBnDj">
+        <span class="tag" data-page-node-id="HeeNzUHnwtsZPt8kp49sVt">02 / SENSE</span><h3 data-i18n="t2h" data-page-node-id="HVMpTyZ1EfD38YwRBMHZki">准感官统计</h3><div class="en" data-page-node-id="wBo3bumF5gxyK2rQ6vZ2vl">QUASI-STATISTICAL SENSE</div>
+        <div class="theory-vis" data-page-node-id="PmFPBvaJJoqyiRwbviKnh9">
+          <svg viewBox="0 0 300 116" width="100%" height="100%" aria-hidden="true" data-page-node-id="dcHX0lB0Ysn9RizsyxQvLL">
+            <path d="M150 58 L150 8 A50 50 0 0 1 195 30 Z" fill="#00F0FF" opacity=".11" data-page-node-id="mdAjFPnC9KojMEMaChFYZW"/>
+            <circle cx="150" cy="58" r="6" fill="#E8FF5A" data-page-node-id="K5lGwHqZh9BQ4wRhcsGaOk"/>
+            <g fill="#FF8A3D" data-page-node-id="4GuXQBKjP9qIFurve3CAEk"><circle cx="96" cy="42" r="4" data-page-node-id="tl2POIvEVOg4M2kR4gt9TF"/><circle cx="112" cy="30" r="4" data-page-node-id="h5sfVlsdsSqR5FQmsahR8B"/><circle cx="132" cy="24" r="4" data-page-node-id="EXzOMwNKwxKCRAXMbVNeb4"/></g>
+            <g fill="#5A6478" data-page-node-id="DpWywPbo4mrHh6ntzGIp7S"><circle cx="205" cy="82" r="4" data-page-node-id="my4F66HfNI1zYsZGB58qaS"/><circle cx="224" cy="90" r="4" data-page-node-id="hM0VwwfMWizZ5BDB1Zm4GO"/></g>
+            <circle cx="150" cy="58" r="20" fill="none" stroke="#E8FF5A" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 3" data-page-node-id="8RilgzIavtAjamZ6OZAIjl"/>
+          </svg>
+        </div>
+        <p data-i18n="t2p" data-page-node-id="xRo3hdivjPAn3TybGoMMSi">人不会真的做民调，却会凭借周围的信号"直觉地"估计意见分布——谁在高声说话、谁保持沉默，都会被计入。</p>
+        <button class="reveal-btn" data-reveal="r2" data-i18n="revealBtn2" data-page-node-id="61RtlJv01RkiUCsmpX1mNG">▸ There is no spoon</button>
+        <div class="reveal-text" id="r2" data-i18n="r2txt" data-page-node-id="lAUMdoZ44aCT6xaPhYnZnW">你感知到的"多数意见"，可能只是媒体与算法反复呈现给你的那一半。</div>
+      </div>
+      <div class="panel theory-card" data-page-node-id="cR6aPLFop1jxgOnAZKBl5f">
+        <span class="tag" data-page-node-id="nHMG4U8BMmar2YUFZH8WAA">03 / MEDIA</span><h3 data-i18n="t3h" data-page-node-id="fvLEG1MXgpXg1MgrzVPxkb">共鸣·累积·遍在</h3><div class="en" data-page-node-id="ztK0OLkW6JeQcWpqOzyQ9l">RESONANCE · CUMULATION · UBIQUITY</div>
+        <div class="theory-vis" data-page-node-id="z72ucg4U8xKECoItpfwnyL">
+          <svg viewBox="0 0 300 116" width="100%" height="100%" aria-hidden="true" data-page-node-id="Y61OXGREi99tZVETmZxdMQ">
+            <g fill="none" stroke-width="1.4" data-page-node-id="nhaOT7iKd5KU03MEmKFrce">
+              <path d="M20 58 Q90 10 160 58 T300 58" stroke="#00F0FF" opacity=".6" data-page-node-id="SYFY0CZNtkDOLK7ym6Cl0R"/>
+              <path d="M20 58 Q90 30 160 58 T300 58" stroke="#9D00FF" opacity=".6" data-page-node-id="NDs3iSNQB7Qxtu51Iw1pz6"/>
+              <path d="M20 58 Q90 46 160 58 T300 58" stroke="#FF8A3D" opacity=".6" data-page-node-id="B2g72oWyidDSNuRAvNlwGP"/>
+            </g>
+            <circle cx="160" cy="58" r="6" fill="#FF2A6D" data-page-node-id="hDHxOMLpaAshIdya4GuwML"/>
+          </svg>
+        </div>
+        <p data-i18n="t3p" data-page-node-id="j9riB33vaFgXlhZOHCtapw">大众传播以三种方式制造意见气候：同一信息反复出现（共鸣）、跨媒介互相印证（累积）、无处不在地包围你（遍在）。</p>
+        <button class="reveal-btn" data-reveal="r3" data-i18n="revealBtn" data-page-node-id="od7ZOTZLs6G7hHxo3B7Etv">▸ 真相显影 / REVEAL</button>
+        <div class="reveal-text" id="r3" data-i18n="r3txt" data-page-node-id="PCQXJJ28zqGnesQEVv4k8H">当三者叠加，单一声音会被误认为"全社会的共识"——这正是螺旋的加速器。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SILENT CITY ============ -->
+<section id="sec-city" data-scale-section="2" data-page-node-id="cKoEP7CWRT5xejGaHPGEKX">
+  <div class="wrap" data-page-node-id="P16VOqGnKzsBIGA62etB7C">
+    <div class="section-head" data-page-node-id="EYjlchkeiiZMdhE6ctgHDw">
+      <span class="section-idx" data-page-node-id="ZrsB8mCtBahysGu8a4vxoA">MOD-02 · 01×</span>
+      <h2 class="section-title" data-i18n="cityTitle" data-page-node-id="3nsJoAJFYhcFTfcEGN2Pyd">沉默之城<span class="en" data-page-node-id="PCVvavkxpAjHzDlvLzKlJs">THE SILENT CITY</span></h2>
+      <p class="section-note" data-i18n="cityNote" data-page-node-id="8MVSy5x94nkmcZrQMCl19S">站到街上，成为人群中的一员。悬停探查他们的心事，点一次发声，看看群体如何把话咽回去。</p>
+    </div>
+    <div class="panel city-shell" data-page-node-id="oRHngTFZcNj0yGY86V8DTF">
+      <div class="city-stage" data-page-node-id="67eK95vfcGOCXj6fnmAXvz">
+        <canvas id="city-canvas" aria-hidden="true" data-page-node-id="PrXdhvcKB7JZbaweh46re8"></canvas>
+        <svg id="city-people" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid meet" aria-label="interactive crowd" data-page-node-id="9PMP4L0YmHn07Z57c8f9dE"></svg>
+      </div>
+      <div class="city-hud" data-page-node-id="TokeVCFJPMDpnD1JxiWvqB">
+        <div class="panel meter belong" data-page-node-id="cGGuBeLXs167ni36J73m2r">
+          <div class="lbl" data-page-node-id="1g5w7N6CCWUwdU28DnmdIo"><span data-i18n="belonging" data-page-node-id="D8iRikb9Z4ZXKHZEDHL0z3">归属感 BELONGING</span><b id="belongVal" data-page-node-id="xllkeg4EeIXHp78uLS1DQD">30%</b></div>
+          <div class="track" data-page-node-id="lRElQ0zEGBhnSbY7DusGj1"><div class="fill" id="belongFill" style="width:30%" data-page-node-id="BbcAhXyfHNcJLgePp1JJxg"></div></div>
+        </div>
+        <div class="panel meter express" data-page-node-id="5TLDzGZvi3KmQYPzhzKWOK">
+          <div class="lbl" data-page-node-id="pLzxrIv7VStsYgaIDziQhd"><span data-i18n="expression" data-page-node-id="JJMkfAzJwYg9LvynUeD2vN">公开表达率 PUBLIC EXPRESSION</span><b id="expressVal" data-page-node-id="BMYvauXEXPkzWq47M4Y6LQ">70%</b></div>
+          <div class="track" data-page-node-id="hdFbaePuCA5wRNCroRtwzb"><div class="fill" id="expressFill" style="width:70%" data-page-node-id="JZDYCfloHF0ElyNY2YzkjA"></div></div>
+        </div>
+      </div>
+      <div class="city-ctrl" data-page-node-id="VcR2cvwXqohvyKAN3SxAN7">
+        <button class="btn" id="cityFollow" data-i18n="followCrowd" data-page-node-id="dIyf4YUyUeLRtDx6SNAuLe">融入人群 / FOLLOW THE CROWD</button>
+        <button class="btn matrix" id="citySpeakAll" data-i18n="speakAll" data-page-node-id="3fPMUi8ZRKYeirHpYvuFWE">如果他们都开口 / WHAT IF ALL SPOKE</button>
+        <button class="btn warn" id="cityReset" data-i18n="resetScene" data-page-node-id="BoXPRXwEdmjdapu5BFro4x">重置 / RESET</button>
+        <span class="city-toast" id="cityToast" aria-live="polite" data-page-node-id="owN6kdb2QwlcGpnpcehkzN"></span>
+      </div>
+      <div class="scale-note" data-i18n="cityHint" data-page-node-id="lxG5iOXcAxvQKYPUiFuESU">▸ 悬停人物查看内心 · 点击人物尝试发声 · Tab 遍历人群，Enter 触发</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ OBSERVATION DECK ============ -->
+<section id="sec-deck" data-scale-section="3" data-page-node-id="hL7R74aZgKkuWEHS2nkH67">
+  <div class="wrap" data-page-node-id="MA27aOTGwAl3EFuud1pAxC">
+    <div class="section-head" data-page-node-id="YhIBq4mr77OKDBiBmeEYN2">
+      <span class="section-idx" data-page-node-id="XNrtYac9AT4yEn9iN6eTul">MOD-03 · 100×</span>
+      <h2 class="section-title" data-i18n="deckTitle" data-page-node-id="Qh62nzITHYY4mrcd0b9cA0">观测舱<span class="en" data-page-node-id="xNnbQSsihqsO0p3W6MYWRb">OBSERVATION DECK</span></h2>
+      <p class="section-note" data-i18n="deckNote" data-page-node-id="FISBYS7MzcVVqTBB0eqi9Q">48 个个体，12 轮演化。拨动参数，观察意见气候如何把少数派一寸寸吞没。</p>
+    </div>
+    <div class="deck-grid" data-page-node-id="DJa8eXzY8vHtFe8L7ehkuA">
+      <div class="panel stage" data-page-node-id="L40WntSPQGmGFlmET97cGv">
+        <div class="deck-stage" id="deckStage" data-page-node-id="XLAar8VxmsjLzqC1prluQ6">
+          <canvas id="gravity-canvas" aria-hidden="true" data-page-node-id="LJWGqm42rc2nOsqw1mDTCp"></canvas>
+          <svg id="deck-svg" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-label="opinion simulation" data-page-node-id="x9r4MQbKHDGT2Q5RE3BZPz"></svg>
+        </div>
+        <div class="legend" data-page-node-id="KQlFtR4RUAC8gP5bEs8I8q">
+          <span data-page-node-id="5Qs8Kqp98zrlryZqK2LNOR"><i style="background:var(--majority)" data-page-node-id="kTnbl6MUXXgM4XTRJwS7Z3"></i><span data-i18n="legMajority" data-page-node-id="eu6uWPqJdmqaH5VDLZnzR9">多数意见</span></span>
+          <span data-page-node-id="AL1Je2dZBeOgK2N2ageqtO"><i style="background:var(--minority)" data-page-node-id="ESWRMvC3EZGRa691RgpVBi"></i><span data-i18n="legMinority" data-page-node-id="MYM8MTq1i9SpejFLCqfaZq">少数意见</span></span>
+          <span data-page-node-id="wLkBdTPRxnpRFpy42cGGxd"><i style="background:var(--silent)" data-page-node-id="4aZCxHfKKOIW6dkspfIjj4"></i><span data-i18n="legSilent" data-page-node-id="9GA3upLVAYSrv6VQfIgUFz">沉默</span></span>
+        </div>
+        <div class="scale-note" data-i18n="deckHint" data-page-node-id="ZC9LaQ9RAYaRSLf1QMWyfJ">▸ 点击任意个体查看它此刻的选择 · 网格凹陷=意见气候的"引力井"</div>
+      </div>
+      <div class="deck-side" data-page-node-id="43fCkbnmLuIvMzdCz5JLql">
+        <div class="panel control-panel" data-page-node-id="aBEA9SVHiCkKpA3fQgLDgc">
+          <span class="tag" data-page-node-id="J1vZCgkiEUmRNwWf5YnpzZ">CONTROL DECK</span>
+          <div class="transport" data-page-node-id="EGa0CkazMRER1FzB70gTAF">
+            <button class="btn" id="btnStart" data-i18n="start" data-page-node-id="EIXHEUBPzWn0uDWDQ4z0xF">开始</button>
+            <button class="btn" id="btnPlay" data-i18n="play" data-page-node-id="2DopZ0fFGbNBoC4DjM8Xao">播放</button>
+            <button class="btn" id="btnStep" data-i18n="step" data-page-node-id="gxDbQUqdwpyCRr1LYVNnUT">单步</button>
+            <button class="btn" id="btnReplay" data-i18n="replay" data-page-node-id="r08MjAFcGKK0Lz0c7dFKT8">重播</button>
+          </div>
+          <div class="timeline" data-page-node-id="4COAocD80ZDdEp4Y9RCFWe"><input type="range" id="stepRange" min="0" max="12" step="1" value="0" aria-label="simulation step" data-page-node-id="AUJqft8JeiAfVbiEGnBuKb"><span class="stepnum mono" id="stepNum" data-page-node-id="UvWowqhgPL6okgHClf8W8t">00 / 12</span></div>
+          <div class="ctrl-row" data-page-node-id="yjRHjaUo4RnWN37e9KtSko">
+            <div class="ctrl-label" data-page-node-id="z4BKWBdCM9kC2KpXBcVlqB"><span data-i18n="p1" data-page-node-id="lAMeO1sz47fEcbw4gIfQKn">初始少数比例</span><b id="p1v" data-page-node-id="5cIDsSeAvLiKXBzxRePmKq">30%</b></div>
+            <input type="range" id="p1" min="10" max="50" value="30" aria-label="initial ratio" data-page-node-id="I3TjOUI1zZWRKlm1wHApSL">
+          </div>
+          <div class="ctrl-row" data-page-node-id="3bvoiT1XTUEznz9Tpj7Ar6">
+            <div class="ctrl-label" data-page-node-id="mg9HHNfajntxDmjGg9csx8"><span data-i18n="p2" data-page-node-id="c4elXtPJPEoABHZQ0AIhZi">媒体倾向强度</span><b id="p2v" data-page-node-id="dnSqbVCls9Nw6hVrFPdkl3">40%</b></div>
+            <input type="range" id="p2" min="0" max="100" value="40" aria-label="media bias" data-page-node-id="SjcP8hH6HI9N2195ZEMaFG">
+          </div>
+          <div class="ctrl-row" data-page-node-id="q9jjw2H7hGenK51PJb3SVU">
+            <div class="ctrl-label" data-page-node-id="nAiO7pxw2Z1KJBTXwBJ7d0"><span data-i18n="p3" data-page-node-id="qHlP4by17IX8rSkK9u4kjE">孤立恐惧阈值</span><b id="p3v" data-page-node-id="XFN8JsMZDBttKe5Q32EoMy">45%</b></div>
+            <input type="range" id="p3" min="10" max="80" value="45" aria-label="fear threshold" data-page-node-id="RqHjXqdFwwFVQTEA1EJuLK">
+          </div>
+          <div class="ctrl-row" style="margin-top:18px" data-page-node-id="kZEo0pDCsPbatspfAnDqcZ">
+            <button class="btn matrix" id="antiBtn" aria-pressed="false" data-i18n="anti" data-page-node-id="TpPZKo4bUVG34H8hInKSZs">反沉默螺旋：OFF</button>
+          </div>
+          <div class="ctrl-row" data-page-node-id="FNQK2xpVIQwBjagCT39wf4">
+            <div class="preset-row" data-page-node-id="Cpd2C3Q3cQFZOu9Y3vFTIB">
+              <button class="btn" data-preset="0" data-i18n="pre0" data-page-node-id="oOM6Ic05lFEIUdnDPsqMTJ">初始</button>
+              <button class="btn" data-preset="5" data-i18n="pre1" data-page-node-id="ilSeY1A0wIITexS2OstqdA">螺旋中</button>
+              <button class="btn" data-preset="12" data-i18n="pre2" data-page-node-id="deFJrVmAuSULXQBET3lZLA">垄断</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel readouts" data-page-node-id="k7eknziFYbfIVDjOLmRXSA">
+          <div class="readout" data-page-node-id="M3lUHGVfc8ToGrh0k0oBI7"><div class="k" data-i18n="rSpeak" data-page-node-id="WPjDEW8Y9ZMzXGoGPnyPnM">SPEAKING / 发声比例</div><div class="v" id="roSpeak" data-page-node-id="CHamUqxALOJxXXDYDDHcK0">100%</div></div>
+          <div class="readout" data-page-node-id="wcEsGDEFUq3VboelAZX3wt"><div class="k" data-i18n="rMin" data-page-node-id="Ifek4BDl46HvF67gnZuUGF">MINORITY VOICE / 少数声量</div><div class="v" id="roMin" data-page-node-id="4vroyEEif0whegPoFHTs3I">30%</div></div>
+          <div class="readout" style="grid-column:1/-1" data-page-node-id="iM0anT4OTaSGRCACaVDGpY"><div class="k" data-i18n="rClimate" data-page-node-id="oXiMhOowc4g6lJin3z1XHz">OPINION CLIMATE / 意见气候</div><div class="thermo" data-page-node-id="3vAqEA1mFxdJjww7HMbAtZ"><i id="thermoNeedle" style="left:30%" data-page-node-id="LMZyfrxZb1Aa7CEeGM6xpi"></i></div></div>
+        </div>
+        <div class="panel explain-card" id="explainCard" data-page-node-id="ZEKiL5thvNx5MIdkocALD4">
+          <div class="who mono" id="explainWho" data-page-node-id="QD496j0iZFOzF9cieyD5Rq">SUBJECT // —</div>
+          <div class="why empty" id="explainWhy" data-i18n="explainEmpty" data-page-node-id="MvlROzd7FWTUZv4Hxsx7lp">点击舞台中的任意个体，查看它此刻的处境与选择。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ COSMOS / EXTENSION ============ -->
+<section id="sec-log" data-scale-section="4" data-page-node-id="sDbt78ZlDeGP6EKW9GuD1N">
+  <div class="wrap" data-page-node-id="lvCdpgeNNUY8X5E4RAGwUH">
+    <div class="section-head" data-page-node-id="WrCSV5C5dvKlm41CbYj6S9">
+      <span class="section-idx" data-page-node-id="mQ36QGk1jW8yObXSrFFyiK">MOD-04 · ∞</span>
+      <h2 class="section-title" data-i18n="logTitle" data-page-node-id="lT8lo6kEyWjVNwSa1Ummsi">系统日志<span class="en" data-page-node-id="88gTdrcoojNM2Vl4DNmFF3">SYSTEM LOG</span></h2>
+      <p class="section-note" data-i18n="logNote" data-page-node-id="wgUSVV5Ns3IJ7FJuwTK26G">从引力崩塌到 Zion 觉醒：现实案例、理论批评，以及"如果他们都开口"的另一种可能。</p>
+    </div>
+    <div class="field-grid" data-page-node-id="xsTI9o0RBJKVlaRr86pZto">
+      <div class="panel field-card" data-page-node-id="MFFlm58Zeu0JeaibDG8MEq">
+        <div class="img" data-page-node-id="DFqz9r2EwhBGFzcef6IYLn"><svg viewBox="0 0 300 120" aria-hidden="true" data-page-node-id="YHQgaHncD9OPNVwC83sNkV"><rect width="300" height="120" fill="#08101d" data-page-node-id="K47H43AoA7WouMynj8IDYY"/><g stroke="#00F0FF" stroke-opacity=".5" fill="none" data-page-node-id="mlPy22sQf2iM1j1vq8HzJG"><path d="M20 100V20M60 100V40M100 100V30M140 100V55M180 100V25M220 100V50M260 100V35" data-page-node-id="1KGNCEwImKxNHcf9mjGcoD"/></g><path d="M20 96 L60 88 L100 60 L140 66 L180 30 L220 52 L260 40" fill="none" stroke="#FF8A3D" stroke-width="2" data-page-node-id="mUTyRhJ2Waf9ncj6GcLlDm"/><text x="16" y="114" fill="#5B6C87" font-size="9" font-family="monospace" data-page-node-id="VstAFY1CHmviQqC20w0D73">MEDIA AGENDA ↑</text></svg></div>
+        <div class="txt" data-page-node-id="rvtkSJCJhXocSDaHqRFLuG"><h4 data-i18n="case1h" data-page-node-id="4UleJnFwVGdV1bCnvi05Ke">案例一 · 议程设置</h4><p data-i18n="case1p" data-page-node-id="VcpBiXOLxsAM6oxSfswhK8">当媒体持续聚焦某一议题，公众会误以为那就是最重要的议题——沉默的螺旋与议程设置常常同时发生。</p></div>
+      </div>
+      <div class="panel field-card" data-page-node-id="WiMHgjiAGHhh1LJJsYKRLN">
+        <div class="img" data-page-node-id="ZkUCnbsGbxgSCeUkNacaPs"><svg viewBox="0 0 300 120" aria-hidden="true" data-page-node-id="E7ACCeYTRWCfojvJxfACV6"><rect width="300" height="120" fill="#0a0818" data-page-node-id="hvGJfBGnHFWQ6keVB3M2de"/><g fill="#9D00FF" opacity=".7" data-page-node-id="yeCikRKTB4ESLrRcE4E8mz"><circle cx="60" cy="60" r="18" data-page-node-id="FZipkMdx7GTkS53eVrCV6w"/><circle cx="150" cy="60" r="30" data-page-node-id="GNvMkqG3hVcbcKUGDKAjLg"/><circle cx="240" cy="60" r="12" data-page-node-id="Rlvk7pA6cnvULCbsu3ZPmD"/></g><g fill="#05060F" data-page-node-id="DhDhm4ErSFLYICJGqThEP9"><circle cx="60" cy="60" r="13" data-page-node-id="I3CPXxSC3lN5uFDzDqNGT8"/><circle cx="150" cy="60" r="22" data-page-node-id="N7Gl7mWBTP3fpMvIJxMX8E"/><circle cx="240" cy="60" r="8" data-page-node-id="DaCLAvokQvksSvHKb1TLXS"/></g><text x="128" y="64" fill="#E8FF5A" font-size="11" font-family="monospace" data-page-node-id="2E6RulOFQmEL3ZV4mgh3L4">?</text></svg></div>
+        <div class="txt" data-page-node-id="Ii4UgSJNUwR8Yl0pGpJBS8"><h4 data-i18n="case2h" data-page-node-id="zj2vhY8iLmzAA9uOjLmCiX">案例二 · 网络围观</h4><p data-i18n="case2p" data-page-node-id="hFxsetQmIPQVmWQAfkF6lV">社交媒体的点赞、转发与热搜把"意见气候"变成可见的数字，人们据此判断该不该开口。</p></div>
+      </div>
+      <div class="panel field-card" data-page-node-id="IZIm3hhgcqMBsp8XgMhK4H">
+        <div class="img" data-page-node-id="YvBWXnEId7wuAg8FNNb6pi"><svg viewBox="0 0 300 120" aria-hidden="true" data-page-node-id="ePTpGI2PXv1c5SaVDw1sge"><rect width="300" height="120" fill="#050f0c" data-page-node-id="A1AoCWuBA9vqEtoi2NVByc"/><g stroke="#00FF41" stroke-opacity=".55" fill="none" data-page-node-id="GCiPSr1IioCmFHgWguC9A4"><path d="M0 30h300M0 60h300M0 90h300" data-page-node-id="FXiyLgFsIEGqnKAHdF5xoE"/></g><g fill="#00FF41" font-family="monospace" font-size="10" data-page-node-id="CWiGa6bbYIAMdGVp2BVeBn"><text x="20" y="24" data-page-node-id="mzofP4NkmLWDJa9ui8THH6">01 0 1 1 0</text><text x="150" y="54" data-page-node-id="dXF6V2O8kiu1FnPHA7ZRmb">1 0 0 1 1</text><text x="40" y="84" data-page-node-id="7BziHRYD7eRcOUk75AgcER">0 1 1 0 1</text></g></svg></div>
+        <div class="txt" data-page-node-id="69UX3GZH9PIVQykYgsNmu4"><h4 data-i18n="case3h" data-page-node-id="albCyV484uqU9Mfy6cWaON">案例三 · Zion 觉醒</h4><p data-i18n="case3p" data-page-node-id="Zsz2tcypMpVxJ9qEUZlk2J">匿名环境与小群体支持能打断螺旋：当少数派找到同伴，沉默会被重新打破。</p></div>
+      </div>
+    </div>
+    <div class="panel critique" data-page-node-id="oB2MES9b01LIQfGKdkZFuc">
+      <h4 data-i18n="critiqueH" data-page-node-id="KdoumzDh5T2Ggm5ze4Ndun">它仍然成立吗？理论批评 / CRITIQUE</h4>
+      <ul data-page-node-id="QLp8ANrwRZ8b2WEmXnrzR6">
+        <li data-i18n="crit1" data-page-node-id="KbYUgfr4xC9iKUEcoiIGNm">高估从众：人们并非总是顺从，价值观坚定时会逆风发声。</li>
+        <li data-i18n="crit2" data-page-node-id="fbzR5Sith6J6fvSYpXF2Df">文化差异：集体主义与个体主义社会中，孤立恐惧的强度并不相同。</li>
+        <li data-i18n="crit3" data-page-node-id="OQK7XWJ4USgvHPzdd4IEYT">算法回声室：推荐算法既可能放大螺旋，也为少数派制造了庇护所。</li>
+      </ul>
+    </div>
+    <div class="flip-grid" id="flipGrid" data-page-node-id="BC5LgFDs3f46lFRRmuF4ai">
+      <button class="flip" aria-label="flip card" data-page-node-id="jBTTYYHmWbwYiHhHkwecYc"><div class="flip-inner" data-page-node-id="fPqlJVrhBANFrkIoO3IK2n">
+        <div class="flip-face" data-page-node-id="QLOlV5JJMBUUZs1OlOTvyX"><div class="k" data-page-node-id="qU2FUCofLWrM8f6mrnDCgh">CARD 01</div><h5 data-i18n="fc1q" data-page-node-id="2Y3PdY8NLNtEkglJZObLDy">什么是"意见气候"？</h5><p data-i18n="fc1a" data-page-node-id="bZFvAaioq7NOMuCq4b6vW4">周围多数意见营造出的氛围，让人感觉某种观点更"主流"。</p></div>
+        <div class="flip-face back" data-page-node-id="j94bXHneHy1tsemDieq9WJ"><div class="k" data-page-node-id="zjDb8RwD2M8u1koTh9e2tx">ANSWER</div><h5 data-i18n="fc1b" data-page-node-id="uE7KvYN6OeJnDi6XP5FkVZ"> Opinion Climate</h5><p data-i18n="fc1a2" data-page-node-id="FLkSRE29Fdnyu4toES1r55">它不是真实民调，而是人们通过环境与媒体感知到的"多数"。</p></div>
+      </div></button>
+      <button class="flip" aria-label="flip card" data-page-node-id="Q6AmqNWRdIcSGByCp1oB2z"><div class="flip-inner" data-page-node-id="LfZaTuPT5jCwwwmt4VX2DU">
+        <div class="flip-face" data-page-node-id="wqndHT8e9KRpaDqAVlUPjZ"><div class="k" data-page-node-id="Htvy6Hwh7mrwKUtJmiEncv">CARD 02</div><h5 data-i18n="fc2q" data-page-node-id="C3hzD0BjDnwfiDiT0JMGrq">谁是提出者？</h5><p data-i18n="fc2a" data-page-node-id="sfzR6DL6VCxRTxXqcdzb64">点击翻面查看答案</p></div>
+        <div class="flip-face back" data-page-node-id="iwcaa2XcrgBRelAVW6B634"><div class="k" data-page-node-id="F90HQ6rmBVxXpkENna2BAs">ANSWER</div><h5 data-i18n="fc2b" data-page-node-id="k699u3WDUH8QcT1bOGFvmZ">伊丽莎白·诺尔-诺依曼</h5><p data-i18n="fc2a2" data-page-node-id="BvgLnBaiw3KxA0PdCtV6Ra">Elisabeth Noelle-Neumann，德国传播学者，1974 年提出。</p></div>
+      </div></button>
+      <button class="flip" aria-label="flip card" data-page-node-id="8Gq9oW2D4jF2k2X0u6E6ec"><div class="flip-inner" data-page-node-id="8sKLpiTEoop0nM0xXIt27Q">
+        <div class="flip-face" data-page-node-id="gckK9uCctlhCjBAy5MlMTF"><div class="k" data-page-node-id="yKtJWHos4ED2VNfMG9vq64">CARD 03</div><h5 data-i18n="fc3q" data-page-node-id="g6fcQmlA3IeZng0JltrFb8">反转的条件？</h5><p data-i18n="fc3a" data-page-node-id="3eiTa4vIjcVsnT3SH8Lf4D">点击翻面查看答案</p></div>
+        <div class="flip-face back" data-page-node-id="yh2JOaG6fQFovKwxncA0kW"><div class="k" data-page-node-id="ujI5PpPDfRdihSiuOSvZwL">ANSWER</div><h5 data-i18n="fc3b" data-page-node-id="3Z2hNcXKunIG4bidQhS6hl">匿名 + 小群体支持</h5><p data-i18n="fc3a2" data-page-node-id="wVHGHMQhs427Ytifo6gfPh">当孤立恐惧被削弱，少数派会重新发声——反沉默螺旋。</p></div>
+      </div></button>
+      <button class="flip" aria-label="flip card" data-page-node-id="zoNTHWkp2qIXFGOZfNkgTK"><div class="flip-inner" data-page-node-id="TLWFKglJQ62zuqCvqCYZX9">
+        <div class="flip-face" data-page-node-id="CMFxjHMm6u0jaFUaQj7L9F"><div class="k" data-page-node-id="hKNYQuV8LXOoMS5WuV35d9">CARD 04</div><h5 data-i18n="fc4q" data-page-node-id="nVsQH86ogkH1pkJbcdhHQq">媒体的三种方式？</h5><p data-i18n="fc4a" data-page-node-id="Lec4mkZ4ye6ex0uoAknTmr">点击翻面查看答案</p></div>
+        <div class="flip-face back" data-page-node-id="PdPEbJwOXCdAAA2D8mCGID"><div class="k" data-page-node-id="5CjE3BCY7jtgcWBKhg66s3">ANSWER</div><h5 data-i18n="fc4b" data-page-node-id="lDkAPm9TNzaA0W4adcahjR">共鸣 / 累积 / 遍在</h5><p data-i18n="fc4a2" data-page-node-id="ECNAuCOavHsEy05ApXqC2J">Resonance / Cumulation / Ubiquity，共同制造意见气候。</p></div>
+      </div></button>
+    </div>
+    <div class="panel quiz-wrap" data-page-node-id="b5SRnEbiKeT41qiTmRzKcm">
+      <div class="section-head" style="margin-bottom:22px" data-page-node-id="iex04mOBmFZL4JZKCucs2H"><span class="section-idx" data-page-node-id="Hvi65XufYTEV98pFywMNWM">CALIBRATION</span><h2 class="section-title" style="font-size:22px" data-i18n="quizTitle" data-page-node-id="dkegkYwseD5jG5jE2d4qlh">系统校准测试<span class="en" data-page-node-id="BrSACFpH1TiNfDbTBUlIqL">5 QUESTIONS</span></h2></div>
+      <div id="quiz" data-page-node-id="OFe5mnrmLoMsVKsPnt94l4"></div>
+      <div class="quiz-score" id="quizScore" data-i18n="quizScore" data-page-node-id="GZfJbi9GnUOzZufMZCYxcm">得分：0 / 5</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="ticker" aria-hidden="true" data-page-node-id="AWVEFPCiG0WoeA0BzdJWap"><div data-page-node-id="Lo3GDimPleBgH3qLAAgnz3">
+  <span data-page-node-id="RMQRU5FlCq7SW7mT0PyOj1"><b data-page-node-id="eDMFlAjoycN8LfBMNfMkVQ">S.O.S</b> // SPIRAL OF SILENCE</span><span data-page-node-id="0qnBC9NFssnlycDkJb9j5E">OPINION GRAVITY FIELD ACTIVE</span>
+  <span data-page-node-id="sm7Xs16FnHiwdl1fCXZKkf"><b data-page-node-id="HnCzdRdm6ks0n4NoTpl8gZ">48</b> SUBJECTS</span><span data-page-node-id="tStEJ3NXDQyYe6AtDy9nRh"><b data-page-node-id="MEME4JEHsrNHYn00kzN63k">12</b> ROUNDS</span><span data-page-node-id="NXTzPgvN1DoNLwDu7XF0UA">TEACHING SIMULATION ONLY</span>
+  <span data-page-node-id="brE9h1XltzbgRIR0GuevY8"><b data-page-node-id="L9F9oVPoxu2OC2Q65wL8u1">S.O.S</b> // SPIRAL OF SILENCE</span><span data-page-node-id="8DvE6AvK0znxnZwnZaFVHS">OPINION GRAVITY FIELD ACTIVE</span>
+  <span data-page-node-id="gU809DfJwGPwQiTUszbxeY"><b data-page-node-id="vFfdfHNaT7M1DEWScMfj88">48</b> SUBJECTS</span><span data-page-node-id="slu943cDxKBu1MEEzaEp58"><b data-page-node-id="e1VFSEqt9cDJ0UIWgL0oUR">12</b> ROUNDS</span><span data-page-node-id="0ewRKKXtAUVZyjWMn5LWzx">TEACHING SIMULATION ONLY</span>
+</div></div>
+
+<footer data-page-node-id="k6FcGNgFBG19AYO6FcIZlV">
+  <div class="wrap" data-page-node-id="eOUHzyO7WX6iU5UGENaGP8">
+    <div class="refs" data-page-node-id="sX5RF6f53HEYp40FO5GZ5J">
+      <h4 data-i18n="refH" data-page-node-id="wNnJpx0LlrbBHQNgJBxpJI">参考资料 / REFERENCES</h4>
+      <div data-i18n="ref1" data-page-node-id="kF8MQqFoVLUMf9w20DPrBs">Noelle-Neumann, E. (1974). The Spiral of Silence: A Theory of Public Opinion. Journal of Communication, 24(2), 43–51.</div>
+      <div data-i18n="ref2" data-page-node-id="wYJ2yTt1FfCyPoHXDEe5I6">Noelle-Neumann, E. (1993). The Spiral of Silence: Public Opinion — Our Social Skin. University of Chicago Press.</div>
+      <div data-i18n="ref3" data-page-node-id="gH8r9AraX6JxcTwSSuHZB7">载体：第14讲《Vibe Coding 案例展示》案例3「AI 交互式知识图解」方法论。</div>
+    </div>
+    <span class="disclaimer" data-i18n="disclaimer" data-page-node-id="7zBeH18ABRBcVJ7YobYLRI">教学模拟示意 / TEACHING SIMULATION ONLY</span>
+  </div>
+</footer>
+
+<svg id="leader-line" aria-hidden="true" data-page-node-id="bdLRXh0fNM8tOuGeibQnbO"></svg>
+
+<!-- 替换合成音乐为真实音频：取消下方注释并注释掉 synth 初始化 -->
+<!-- <audio id="bgm" src="your-matrix-ambient.mp3" loop preload="auto"></audio> -->
+
+<script>
+'use strict';
+/* ============================================================
+   1. i18n dictionary
+   ============================================================ */
+const I18N = {
+  zh:{
+    bootLoading:'正在载入舆论观测系统...',bootRabbit:'跟随白兔进入 →',
+    redPill:'红丸 · 觉醒',redPillDesc:'看清真相并开口，进入觉醒者路径',
+    bluePill:'蓝丸 · 顺从',bluePillDesc:'回到舒适的沉默，进入顺从者路径',
+    pillNarrRed:'你选择了看见。你更愿意冒着被孤立的风险说出真实想法。',
+    pillNarrBlue:'你选择了安稳。你更看重归属感，倾向于先观察风向。',
+    music:'音乐 OFF',musicOn:'音乐 ON',sfx:'音效 OFF',sfxOn:'音效 ON',motion:'降动效 OFF',motionOn:'降动效 ON',
+    scale1:'街道 STREET',scale2:'人群 CROWD',scale3:'网络 NETWORK',scale4:'宇宙 COSMOS',
+    scaleDesc:['1× · 第一人称 · 孤立恐惧','10× · 俯瞰人群 · 群体压力','100× · 引力场 · 共鸣累积遍在','∞ · 引力反转 · 反沉默螺旋'],
+    heroTitle:'沉默的螺旋',heroEn:'THE SPIRAL OF SILENCE · 1974',
+    heroQ:'为什么越来越多人不敢发声？',
+    heroLead:'伊丽莎白·诺尔-诺依曼发现：当人们感到自己的观点属于少数，就会因害怕孤立而选择沉默。沉默让多数意见显得更强大，进而迫使更多人闭嘴——一个不断收紧的螺旋。现在，你将成为操作员，亲手拨动这场舆论实验。',
+    meta1:'ELISABETH NOELLE-NEUMANN',meta2:'COMMUNICATION THEORY',
+    feedTitle:'PUBLIC FEED / 舆论现场',
+    cmt1:'这事我完全支持，说出了大家的心声！',cmt2:'同意楼上，这已经是不用说的事实了。',
+    cmt3:'其实……我看到的资料和这个不太一样。',cmt4:'被折叠的少数意见 · 3 条回复已隐藏',
+    videoNote:'▸ 视频位：此处可替换为 60–90 秒讲解视频（mp4 / iframe），替换方法见代码注释',
+    theoryTitle:'三个命题',theoryNote:'理论的三个支点：人为什么害怕孤立、如何感知气候、媒体怎样制造"多数"的幻象。',
+    t1h:'孤立恐惧',t1p:'人天生害怕被群体排斥。当感到自己的观点孤立无援，我们会本能地压低声音——哪怕内心并不认同多数。',
+    t2h:'准感官统计',t2p:'人不会真的做民调，却会凭借周围的信号"直觉地"估计意见分布——谁在高声说话、谁保持沉默，都会被计入。',
+    t3h:'共鸣·累积·遍在',t3p:'大众传播以三种方式制造意见气候：同一信息反复出现（共鸣）、跨媒介互相印证（累积）、无处不在地包围你（遍在）。',
+    revealBtn:'▸ 真相显影 / REVEAL',revealBtn2:'▸ There is no spoon',
+    r1txt:'深层含义：真正让人沉默的，往往不是观点本身，而是"被落下"的恐惧。',
+    r2txt:'你感知到的"多数意见"，可能只是媒体与算法反复呈现给你的那一半。',
+    r3txt:'当三者叠加，单一声音会被误认为"全社会的共识"——这正是螺旋的加速器。',
+    cityTitle:'沉默之城',cityNote:'站到街上，成为人群中的一员。悬停探查他们的心事，点一次发声，看看群体如何把话咽回去。',
+    belonging:'归属感 BELONGING',expression:'公开表达率 PUBLIC EXPRESSION',
+    followCrowd:'融入人群 / FOLLOW THE CROWD',speakAll:'如果他们都开口 / WHAT IF ALL SPOKE',resetScene:'重置 / RESET',
+    cityHint:'▸ 悬停人物查看内心 · 点击人物尝试发声 · Tab 遍历人群，Enter 触发',
+    bubbleDisagree:'我其实不同意…',bubbleAgree:'我支持大家的说法',bubbleSilent:'算了，还是别说了…',
+    toastSpeak:'他试着开口，却迎来一片注视——声音很快消失了。',
+    toastFollow:'为了归属感，他选择了沉默。',
+    toastAll:'欢迎来到真实世界。所有人，都开口了。',
+    deckTitle:'观测舱',deckNote:'48 个个体，12 轮演化。拨动参数，观察意见气候如何把少数派一寸寸吞没。',
+    legMajority:'多数意见',legMinority:'少数意见',legSilent:'沉默',
+    deckHint:'▸ 点击任意个体查看它此刻的选择 · 网格凹陷=意见气候的"引力井"',
+    start:'开始',play:'播放',pause:'暂停',step:'单步',replay:'重播',
+    p1:'初始少数比例',p2:'媒体倾向强度',p3:'孤立恐惧阈值',
+    anti:'反沉默螺旋：OFF',antiOn:'反沉默螺旋：ON',
+    pre0:'初始',pre1:'螺旋中',pre2:'垄断',
+    rSpeak:'SPEAKING / 发声比例',rMin:'MINORITY VOICE / 少数声量',rClimate:'OPINION CLIMATE / 意见气候',
+    explainEmpty:'点击舞台中的任意个体，查看它此刻的处境与选择。',
+    logTitle:'系统日志',logNote:'从引力崩塌到 Zion 觉醒：现实案例、理论批评，以及"如果他们都开口"的另一种可能。',
+    case1h:'案例一 · 议程设置',case1p:'当媒体持续聚焦某一议题，公众会误以为那就是最重要的议题——沉默的螺旋与议程设置常常同时发生。',
+    case2h:'案例二 · 网络围观',case2p:'社交媒体的点赞、转发与热搜把"意见气候"变成可见的数字，人们据此判断该不该开口。',
+    case3h:'案例三 · Zion 觉醒',case3p:'匿名环境与小群体支持能打断螺旋：当少数派找到同伴，沉默会被重新打破。',
+    critiqueH:'它仍然成立吗？理论批评 / CRITIQUE',
+    crit1:'高估从众：人们并非总是顺从，价值观坚定时会逆风发声。',
+    crit2:'文化差异：集体主义与个体主义社会中，孤立恐惧的强度并不相同。',
+    crit3:'算法回声室：推荐算法既可能放大螺旋，也为少数派制造了庇护所。',
+    fc1q:'什么是"意见气候"？',fc1a:'点击翻面查看答案',fc1b:'意见气候 / Opinion Climate',fc1a2:'它不是真实民调，而是人们通过环境与媒体感知到的"多数"。',
+    fc2q:'谁是提出者？',fc2b:'伊丽莎白·诺尔-诺依曼',fc2a2:'Elisabeth Noelle-Neumann，德国传播学者，1974 年提出。',
+    fc3q:'反转的条件？',fc3b:'匿名 + 小群体支持',fc3a2:'当孤立恐惧被削弱，少数派会重新发声——反沉默螺旋。',
+    fc4q:'媒体的三种方式？',fc4b:'共鸣 / 累积 / 遍在',fc4a2:'Resonance / Cumulation / Ubiquity，共同制造意见气候。',
+    quizTitle:'系统校准测试',quizScore:'得分：',
+    refH:'参考资料 / REFERENCES',
+    ref1:'Noelle-Neumann, E. (1974). The Spiral of Silence: A Theory of Public Opinion. Journal of Communication, 24(2), 43–51.',
+    ref2:'Noelle-Neumann, E. (1993). The Spiral of Silence: Public Opinion — Our Social Skin. University of Chicago Press.',
+    ref3:'载体：第14讲《Vibe Coding 案例展示》案例3「AI 交互式知识图解」方法论。',
+    disclaimer:'教学模拟示意 / TEACHING SIMULATION ONLY',
+    quiz:[
+      {q:'沉默的螺旋理论由谁提出？',o:['伊丽莎白·诺尔-诺依曼','马歇尔·麦克卢汉','卡尔·霍夫兰','保罗·拉扎斯菲尔德'],a:0,f:'诺尔-诺依曼于 1974 年提出该理论。'},
+      {q:'"准感官统计"指的是什么？',o:['精确的民意调查','对周围意见分布的直觉感知','媒体的收视率统计','投票结果为 post-election'],a:1,f:'人们会凭直觉"数"周围的意见，而非真的做民调。'},
+      {q:'大众传播制造意见气候的三种方式是？',o:['报道/评论/采访','共鸣/累积/遍在','电视/广播/报纸','告知/说服/娱乐'],a:1,f:'共鸣、累积、遍在——三者叠加让单一声音显得无处不在。'},
+      {q:'哪种情境最可能打破沉默的螺旋？',o:['高度可见的实名环境','匿名或获得小群体支持','媒体意见高度一致','孤立恐惧很高'],a:1,f:'匿名与同伴支持削弱孤立恐惧，促成反沉默螺旋。'},
+      {q:'沉默的螺旋的核心驱动力是？',o:['信息过载','害怕被孤立','媒介效果微弱','经济考量'],a:1,f:'害怕被群体孤立，是理论的核心心理机制。'}
+    ],
+    exWhy:(side,fear,perceived,threshold,anti)=>side==='majority'
+      ? '感知支持率 '+Math.round(perceived*100)+'% ≥ 阈值 '+Math.round(threshold*100)+'%，多数方顾虑较低，选择发声。'
+      : '感知支持率 '+Math.round(perceived*100)+'% < 阈值 '+Math.round(threshold*100)+'%，顾虑被孤立，选择沉默。'
+  },
+  en:{
+    bootLoading:'Loading opinion observation system...',bootRabbit:'Follow the white rabbit →',
+    redPill:'Red pill · Awaken',redPillDesc:'See the truth and speak up — the awakened path',
+    bluePill:'Blue pill · Conform',bluePillDesc:'Return to comfortable silence — the conformist path',
+    pillNarrRed:'You chose to see. You would rather risk isolation than hide what you think.',
+    pillNarrBlue:'You chose comfort. You value belonging and watch the wind before speaking.',
+    music:'Music OFF',musicOn:'Music ON',sfx:'SFX OFF',sfxOn:'SFX ON',motion:'Reduce motion OFF',motionOn:'Reduce motion ON',
+    scale1:'STREET',scale2:'CROWD',scale3:'NETWORK',scale4:'COSMOS',
+    scaleDesc:['1× · First person · Fear of isolation','10× · Crowd overview · Group pressure','100× · Gravity field · Resonance cumulation ubiquity','∞ · Gravity reversal · Anti-spiral'],
+    heroTitle:'The Spiral of Silence',heroEn:'THE SPIRAL OF SILENCE · 1974',
+    heroQ:'Why are fewer people willing to speak up?',
+    heroLead:'Elisabeth Noelle-Neumann found: when people feel their view is in the minority, fear of isolation drives them silent. That silence makes the majority look stronger, pressuring more people to quit — a tightening spiral. Now you are the operator of this experiment.',
+    meta1:'ELISABETH NOELLE-NEUMANN',meta2:'COMMUNICATION THEORY',
+    feedTitle:'PUBLIC FEED / LIVE DISCUSSION',
+    cmt1:'Totally agree — this says what everyone thinks!',cmt2:'Same here, this is basically common sense now.',
+    cmt3:'Actually… the data I have seen looks different.',cmt4:'Collapsed minority opinion · 3 replies hidden',
+    videoNote:'▸ Video slot: replace with a 60–90s explainer video (mp4 / iframe). See code comment for how.',
+    theoryTitle:'Three propositions',theoryNote:'Three pillars: why we fear isolation, how we sense the climate, and how media manufacture the illusion of a "majority".',
+    t1h:'Fear of isolation',t1p:'Humans fear exclusion. When our view feels unsupported, we instinctively lower our voice — even when we disagree with the majority.',
+    t2h:'Quasi-statistical sense',t2p:'We never run real polls, yet we intuitively "count" the opinions around us — who speaks loudly, who stays quiet — and use that to gauge the climate.',
+    t3h:'Resonance · Cumulation · Ubiquity',t3p:'Mass communication builds the climate three ways: the same message repeats (resonance), converges across channels (cumulation), and surrounds us everywhere (ubiquity).',
+    revealBtn:'▸ Reveal the truth',revealBtn2:'▸ There is no spoon',
+    r1txt:'Deeper meaning: it is rarely the opinion itself that silences us — it is the fear of being left behind.',
+    r2txt:'The "majority" you perceive may be only the half that media and algorithms keep showing you.',
+    r3txt:'Together they make a single voice look like "societal consensus" — the accelerator of the spiral.',
+    cityTitle:'The Silent City',cityNote:'Step onto the street and join the crowd. Hover to read their thoughts, then speak once — and watch the group push the words back in.',
+    belonging:'BELONGING',expression:'PUBLIC EXPRESSION',
+    followCrowd:'Follow the crowd',speakAll:'What if they all spoke',resetScene:'Reset scene',
+    cityHint:'▸ Hover to read minds · Click to speak · Tab through the crowd, Enter to trigger',
+    bubbleDisagree:'I actually disagree…',bubbleAgree:'I agree with everyone',bubbleSilent:'Better keep quiet…',
+    toastSpeak:'He tried to speak — a dozen stares turned, and the words faded away.',
+    toastFollow:'For belonging, he chose silence.',
+    toastAll:'Welcome to the real world. Everyone, spoke.',
+    deckTitle:'Observation deck',deckNote:'48 subjects, 12 rounds. Adjust the parameters and watch the climate swallow the minority inch by inch.',
+    legMajority:'Majority',legMinority:'Minority',legSilent:'Silent',
+    deckHint:'▸ Click any subject to see its choice · The dent in the grid = the gravity well of opinion climate',
+    start:'Start',play:'Play',pause:'Pause',step:'Step',replay:'Replay',
+    p1:'Initial minority ratio',p2:'Media bias strength',p3:'Fear of isolation threshold',
+    anti:'Anti-spiral: OFF',antiOn:'Anti-spiral: ON',
+    pre0:'Initial',pre1:'Forming',pre2:'Dominance',
+    rSpeak:'SPEAKING RATIO',rMin:'MINORITY VOICE',rClimate:'OPINION CLIMATE',
+    explainEmpty:'Click any subject on the stage to see its situation and choice.',
+    logTitle:'System log',logNote:'From gravitational collapse to Zion awakening: real cases, critiques, and the possibility of "what if they all spoke".',
+    case1h:'Case 1 · Agenda setting',case1p:'When media keep focusing on one issue, the public assumes it is the most important — the spiral and agenda setting often work together.',
+    case2h:'Case 2 · Online pile-on',case2p:'Likes, shares and trends turn the "opinion climate" into visible numbers, which people use to decide whether to speak.',
+    case3h:'Case 3 · Zion awakening',case3p:'Anonymity and support from a small group can break the spiral: when minorities find each other, silence breaks again.',
+    critiqueH:'Does it still hold? / CRITIQUE',
+    crit1:'Over-conformity: people are not always obedient — strong values produce dissent.',
+    crit2:'Cultural difference: fear of isolation varies between collectivist and individualist societies.',
+    crit3:'Algorithmic echo chambers: algorithms can amplify the spiral, but also shelter minorities.',
+    fc1q:'What is "opinion climate"?',fc1a:'Click to flip for answer',fc1b:'Opinion climate',fc1a2:'Not a real poll — a perceived "majority" built from environment and media.',
+    fc2q:'Who proposed the theory?',fc2b:'Elisabeth Noelle-Neumann',fc2a2:'German communication scholar, proposed the theory in 1974.',
+    fc3q:'What reverses the spiral?',fc3b:'Anonymity + group support',fc3a2:'When fear of isolation drops, minorities speak again — the anti-spiral.',
+    fc4q:'Three ways of mass media?',fc4b:'Resonance / Cumulation / Ubiquity',fc4a2:'Together they manufacture the opinion climate.',
+    quizTitle:'Calibration test',quizScore:'Score: ',
+    refH:'REFERENCES',
+    ref1:'Noelle-Neumann, E. (1974). The Spiral of Silence: A Theory of Public Opinion. Journal of Communication, 24(2), 43–51.',
+    ref2:'Noelle-Neumann, E. (1993). The Spiral of Silence: Public Opinion — Our Social Skin. University of Chicago Press.',
+    ref3:'Format reference: Lecture 14 "Vibe Coding Case Studies", Case 3 — AI interactive knowledge diagram methodology.',
+    disclaimer:'TEACHING SIMULATION ONLY',
+    quiz:[
+      {q:'Who proposed the spiral of silence?',o:['Elisabeth Noelle-Neumann','Marshall McLuhan','Carl Hovland','Paul Lazarsfeld'],a:0,f:'Noelle-Neumann proposed the theory in 1974.'},
+      {q:'What is the "quasi-statistical sense"?',o:['A precise opinion poll','An intuitive sense of the opinion distribution','Media ratings data','Post-election results'],a:1,f:'People intuitively "count" surrounding opinions rather than running polls.'},
+      {q:'The three ways media build the climate are?',o:['Report / comment / interview','Resonance / cumulation / ubiquity','TV / radio / newspaper','Inform / persuade / entertain'],a:1,f:'Resonance, cumulation and ubiquity make one voice seem omnipresent.'},
+      {q:'Which condition best breaks the spiral?',o:['Highly visible real-name setting','Anonymity or support from a small group','Uniform media opinion','Very high fear of isolation'],a:1,f:'Anonymity and peer support reduce isolation fear and enable the anti-spiral.'},
+      {q:'The core driver of the spiral is?',o:['Information overload','Fear of isolation','Weak media effects','Economic factors'],a:1,f:'Fear of being isolated is the central psychological mechanism.'}
+    ],
+    exWhy:(side,fear,perceived,threshold,anti)=>side==='majority'
+      ? 'Perceived support '+Math.round(perceived*100)+'% ≥ threshold '+Math.round(threshold*100)+'%; low risk, chooses to speak.'
+      : 'Perceived support '+Math.round(perceived*100)+'% < threshold '+Math.round(threshold*100)+'%; fears isolation, stays silent.'
+  }
+};
+let lang = localStorage.getItem('sos-lang')||'zh';
+let T = I18N[lang];
+function t(k){return T[k]!==undefined?T[k]:I18N.zh[k]}
+function applyI18n(){
+  T = I18N[lang];
+  document.documentElement.lang = lang==='zh'?'zh-CN':'en';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.dataset.i18n; const v=t(k);
+    if(typeof v==='string') el.textContent=v;
+  });
+  document.querySelectorAll('.section-title').forEach(el=>{
+    const en=el.querySelector('.en'); if(en){ /* English subtitle intentionally fixed */ }
+  });
+  document.getElementById('langBtn').textContent = lang==='zh'?'中 / EN':'EN / 中';
+  document.getElementById('musicBtn').querySelector('span[data-i18n]').textContent = musicOn?t('musicOn'):t('music');
+  document.getElementById('sfxBtn').querySelector('span[data-i18n]').textContent = sfxOn?t('sfxOn'):t('sfx');
+  document.getElementById('motionBtn').querySelector('span[data-i18n]').textContent = reduceMotion?t('motionOn'):t('motion');
+  document.getElementById('antiBtn').textContent = params.anti?t('antiOn'):t('anti');
+  const playBtn=document.getElementById('btnPlay');
+  if(playBtn) playBtn.textContent = playing?t('pause'):t('play');
+  document.querySelectorAll('.rail-item').forEach((b,i)=>{
+    b.querySelector('[data-i18n]').textContent = t('scale'+(i+1));
+  });
+  if(typeof quizAnswers!=='undefined') buildQuiz();
+  if(typeof cityPeople!=='undefined'&&cityPeople.length) renderCityPeople();
+  if(snap&&snap.length){ renderDeck(step); updateReadouts(snap[step]); }
+}
+
+/* ============================================================
+   2. Audio — Matrix-style ambient synthesis
+   ============================================================ */
+let audioCtx=null, masterGain=null, musicOn=false, sfxOn=false, delayNode=null, pulseTimer=null, analyser=null;
+function initAudio(){
+  if(audioCtx) return;
+  const AC = window.AudioContext||window.webkitAudioContext;
+  if(!AC) return;
+  audioCtx = new AC();
+  masterGain = audioCtx.createGain(); masterGain.gain.value=0;
+  masterGain.connect(audioCtx.destination);
+  analyser = audioCtx.createAnalyser(); analyser.fftSize=32;
+  masterGain.connect(analyser);
+  delayNode = audioCtx.createDelay(1.0); delayNode.delayTime.value=.34;
+  const fb=audioCtx.createGain(); fb.gain.value=.28;
+  delayNode.connect(fb); fb.connect(delayNode); delayNode.connect(masterGain);
+}
+function startSynth(){
+  initAudio(); if(!audioCtx) return;
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  const now=audioCtx.currentTime;
+  const bus=audioCtx.createGain(); bus.gain.value=.16; bus.connect(masterGain);
+  const droneFilter=audioCtx.createBiquadFilter(); droneFilter.type='lowpass'; droneFilter.frequency.value=220;
+  droneFilter.connect(bus);
+  [55,55.4,82.4].forEach((f,i)=>{
+    const o=audioCtx.createOscillator(); o.type='sine'; o.frequency.value=f;
+    o.detune.value=i===1?7:(i===2?-5:0);
+    const g=audioCtx.createGain(); g.gain.value=i===2?.08:.16;
+    o.connect(g); g.connect(droneFilter); o.start();
+  });
+  const padG=audioCtx.createGain(); padG.gain.value=.045;
+  const lfo=audioCtx.createOscillator(); lfo.frequency.value=.1;
+  const lfoG=audioCtx.createGain(); lfoG.gain.value=.022;
+  lfo.connect(lfoG); lfoG.connect(padG.gain); lfo.start();
+  padG.connect(bus);
+  [220,233.08,311.13,415.3].forEach(f=>{
+    const o=audioCtx.createOscillator(); o.type='triangle'; o.frequency.value=f;
+    o.detune.value=(Math.random()*8-4);
+    o.connect(padG); o.start();
+  });
+  schedulePulse();
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setValueAtTime(masterGain.gain.value,now);
+  masterGain.gain.linearRampToValueAtTime(.62,now+.4);
+}
+function schedulePulse(){
+  clearTimeout(pulseTimer);
+  if(!musicOn||!audioCtx) return;
+  const delay=matrixMode?900+Math.random()*700:1800+Math.random()*1800;
+  pulseTimer=setTimeout(()=>{
+    if(!audioCtx||!musicOn) return;
+    const now=audioCtx.currentTime;
+    const o=audioCtx.createOscillator(); o.type='square';
+    o.frequency.value=1400+Math.random()*2600;
+    const hp=audioCtx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=900;
+    const g=audioCtx.createGain(); g.gain.setValueAtTime(0,now);
+    g.gain.linearRampToValueAtTime(.045,now+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,now+.11);
+    o.connect(hp); hp.connect(g); g.connect(masterGain); g.connect(delayNode);
+    o.start(now); o.stop(now+.13);
+    schedulePulse();
+  },delay);
+}
+function stopSynth(){
+  if(!audioCtx) return;
+  const now=audioCtx.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setValueAtTime(masterGain.gain.value,now);
+  masterGain.gain.linearRampToValueAtTime(0,now+.4);
+  clearTimeout(pulseTimer);
+}
+function sfx(kind){
+  if(!sfxOn||!audioCtx) return;
+  const now=audioCtx.currentTime;
+  const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
+  if(kind==='silent'){o.type='sine';o.frequency.setValueAtTime(180,now);o.frequency.exponentialRampToValueAtTime(70,now+.22);g.gain.setValueAtTime(.10,now);}
+  else if(kind==='awaken'){o.type='triangle';o.frequency.setValueAtTime(440,now);o.frequency.exponentialRampToValueAtTime(1320,now+.26);g.gain.setValueAtTime(.09,now);}
+  else{o.type='sine';o.frequency.setValueAtTime(660,now);g.gain.setValueAtTime(.05,now);}
+  g.gain.exponentialRampToValueAtTime(.0001,now+.3);
+  o.connect(g);g.connect(masterGain);o.start(now);o.stop(now+.32);
+}
+
+/* ============================================================
+   3. Canvas FX — particle net + matrix rain
+   ============================================================ */
+function setupCanvas(cv){
+  const dpr=Math.min(devicePixelRatio||1,2);
+  const w=cv.clientWidth,h=cv.clientHeight;
+  cv.width=w*dpr;cv.height=h*dpr;
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+let bgPoints=[],rainCols=[],fxVisible=true;
+function initParticles(){
+  const cv=document.getElementById('bg-canvas');const {ctx,w,h}=setupCanvas(cv);
+  const n=reduceMotion?0:(innerWidth<700?55:110);
+  bgPoints=Array.from({length:n},()=>({x:Math.random()*w,y:Math.random()*h,
+    vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22,r:Math.random()*1.4+.4}));
+  cv._ctx=ctx;cv._w=w;cv._h=h;
+}
+function drawParticles(){
+  const cv=document.getElementById('bg-canvas');if(!cv._ctx||!fxVisible||reduceMotion)return;
+  const ctx=cv._ctx,w=cv._w,h=cv._h;
+  ctx.clearRect(0,0,w,h);
+  bgPoints.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>w)p.vx*=-1;if(p.y<0||p.y>h)p.vy*=-1;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.283);
+    ctx.fillStyle='rgba(0,240,255,.42)';ctx.fill();
+  });
+  for(let i=0;i<bgPoints.length;i++)for(let j=i+1;j<bgPoints.length;j++){
+    const a=bgPoints[i],b=bgPoints[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy;
+    if(d2<9000){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle='rgba(0,240,255,'+(1-d2/9000)*.11+')';ctx.lineWidth=.5;ctx.stroke();}
+  }
+}
+function initRain(){
+  const cv=document.getElementById('rain-canvas');const {ctx,w,h}=setupCanvas(cv);
+  const fontSize=14,cols=Math.floor(w/fontSize);
+  rainCols=Array.from({length:cols},(_,i)=>({x:i*fontSize,y:Math.random()*h,
+    speed:1+Math.random()*2.4,chars:Array.from({length:20},()=>Math.random()>.5?'1':'0')}));
+  cv._ctx=ctx;cv._w=w;cv._h=h;
+}
+function drawRain(){
+  const cv=document.getElementById('rain-canvas');
+  if(!cv._ctx||!fxVisible)return;
+  const ctx=cv._ctx,w=cv._w,h=cv._h;
+  ctx.clearRect(0,0,w,h);ctx.font='13px monospace';
+  rainCols.forEach(c=>{
+    if(!reduceMotion)c.y+=c.speed*(matrixMode?1.9:1);
+    if(c.y>h+280)c.y=-Math.random()*300;
+    c.chars.forEach((ch,i)=>{
+      const y=c.y-i*16;if(y<0||y>h)return;
+      ctx.fillStyle='rgba(0,255,65,'+(1-i/22)*(matrixMode?.55:.3)+')';
+      ctx.fillText(Math.random()>.985?(Math.random()>.5?'1':'0'):ch,c.x,y);
+    });
+  });
+}
+
+/* ============================================================
+   4. Gravity field — shared pure function
+   ============================================================ */
+function gravityField(state,params){
+  const speaking=state.filter(s=>s.state==='speaking');
+  const maj=speaking.filter(s=>s.side==='majority').length;
+  const min=speaking.filter(s=>s.side==='minority').length;
+  const total=Math.max(maj+min,1);
+  const mass={majority:maj/total,minority:min/total};
+  const wellDepth=.25+.75*(1-mass.minority)*(params.mediaBias/100*.5+.5);
+  return {mass,wellDepth,accretion:1-mass.minority,reverse:params.anti};
+}
+
+/* ============================================================
+   5. Simulation — 48 subjects × 12 rounds, snapshot-based
+   ============================================================ */
+let params={ratio:30,media:40,fear:45,anti:false};
+let snap=[],step=0,playing=false,playTimer=null,subjects=[],selected=null;
+const N=48,COLS=8,ROWS=6;
+function hash01(i,s){const x=Math.sin((i+1)*12.9898+(s+1)*78.233)*43758.5453;return x-Math.floor(x)}
+function buildSubjects(){
+  subjects=Array.from({length:N},(_,i)=>{
+    const minority=i<Math.round(N*params.ratio/100);
+    return {id:i,side:minority?'minority':'majority',
+      fearOffset:(hash01(i,1)-.5)*.56,state:'speaking',
+      perceived:0,threshold:0};
+  });
+}
+function computeAllSteps(){
+  buildSubjects();
+  snap=[];
+  const baseFear=params.fear/100;
+  const media=params.media/100;
+  const s=subjects.map(x=>({...x}));
+  snap.push(s.map(x=>({...x})));
+  for(let round=1;round<=12;round++){
+    const speakingSame={majority:s.filter(x=>x.state==='speaking'&&x.side==='majority').length,
+                        minority:s.filter(x=>x.state==='speaking'&&x.side==='minority').length};
+    const speakingTotal=speakingSame.majority+speakingSame.minority||1;
+    const support={majority:speakingSame.majority/speakingTotal,
+                   minority:speakingSame.minority/speakingTotal};
+    s.forEach((x,i)=>{
+      /* 准感官统计：直觉估计 + 媒体偏向 */
+      let perceived=support[x.side];
+      perceived += (x.side==='majority'?1:-1)*media*.10;
+      perceived += (hash01(i,round*3)-.5)*.16;
+      perceived=Math.max(0,Math.min(1,perceived));
+      /* 有效阈值：气候逐轮累积强化（共鸣·累积·遍在），让更多边缘个体跨过临界点
+         → 螺旋平滑收紧 12 轮，而非第 1 轮到底 */
+      const climatePress=(round-1)*.045*(1+media*.4);
+      let thr=baseFear+x.fearOffset+climatePress-(x.side==='minority'?.16:0);
+      if(params.anti) thr-=.30;
+      x.perceived=perceived;x.threshold=thr;
+      if(params.anti){
+        /* 反沉默：少数派在低门槛下复声，多数派少数"良心发现"沉默 */
+        if(x.side==='minority'&&perceived>thr*.7)x.state='speaking';
+        else if(x.side==='majority'&&perceived<thr&&hash01(i,50+round)>.8)x.state='silent';
+      }else{
+        /* 螺旋：感知支持率低于恐惧阈值即沉默；已沉默者保持沉默 */
+        if(x.state==='speaking'&&perceived<thr)x.state='silent';
+      }
+    });
+    snap.push(s.map(x=>({...x})));
+  }
+}
+function renderDeck(n){
+  n=Math.max(0,Math.min(12,n));
+  const state=snap[n]||[];
+  const svg=document.getElementById('deck-svg');
+  const W=600,H=420,mx=40,my=28,cw=(W-mx*2)/COLS,ch=(H-my*2)/ROWS;
+  let html='';
+  html+='<defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+  html+='<g stroke="rgba(0,240,255,.09)" stroke-width=".6">';
+  for(let r=0;r<=ROWS;r++)html+=`<line x1="${mx}" y1="${my+r*ch}" x2="${W-mx}" y2="${my+r*ch}"/>`;
+  for(let c=0;c<=COLS;c++)html+=`<line x1="${mx+c*cw}" y1="${my}" x2="${mx+c*cw}" y2="${H-my}"/>`;
+  html+='</g>';
+  const gf=gravityField(state,params);
+  const cx=W/2,cy=H/2;
+  const spiralPts=[];
+  const turns=params.anti?1.6:2.6+n*.16;
+  for(let a=0;a<turns*Math.PI;a+=.10){
+    const prog=a/(turns*Math.PI);
+    const rad=8+prog*Math.min(W,H)*.40*(params.anti?1.25:1);
+    const ang=a+(params.anti?-1:1)*n*.07;
+    spiralPts.push(`${cx+Math.cos(ang)*rad},${cy+Math.sin(ang)*rad*.68}`);
+  }
+  const visiblePts=spiralPts.slice(0,Math.max(2,Math.floor(spiralPts.length*(n+1)/13)));
+  html+=`<polyline points="${visiblePts.join(' ')}" fill="none" stroke="${params.anti?'#00FF41':'#9D00FF'}" stroke-width="1.6" opacity=".55" filter="url(#glow)"/>`;
+  state.forEach((x,i)=>{
+    const c=i%COLS,r=Math.floor(i/COLS);
+    const px=mx+c*cw+cw/2,py=my+r*ch+ch/2;
+    const col=x.state==='silent'?'#5A6478':(x.side==='majority'?'#FF8A3D':'#00F0FF');
+    const isSel=selected===i;
+    const scale=x.state==='speaking'?1:0.78;
+    html+=`<g class="deck-person" data-id="${i}" tabindex="0" role="button" aria-label="subject ${i+1}" transform="translate(${px},${py})">`;
+    if(isSel)html+=`<circle r="17" fill="none" stroke="#E8FF5A" stroke-width="1" stroke-dasharray="3 3"/>`;
+    if(x.state==='speaking')html+=`<circle r="10.5" fill="${col}" opacity=".14"/>`;
+    html+=`<circle cx="0" cy="-3" r="3.6" fill="${col}" transform="scale(${scale})"/>`;
+    html+=`<path d="M-4.2 6 Q0 1 4.2 6" fill="none" stroke="${col}" stroke-width="1.6" transform="scale(${scale})"/>`;
+    html+=`<circle r="13" fill="transparent"/></g>`;
+  });
+  svg.innerHTML=html;
+  svg.querySelectorAll('.deck-person').forEach(el=>{
+    const id=+el.dataset.id;
+    el.addEventListener('click',()=>selectPerson(id));
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectPerson(id)}});
+  });
+  document.getElementById('stepRange').value=n;
+  document.getElementById('stepNum').textContent=String(n).padStart(2,'0')+' / 12';
+  drawGravity(state,gf);
+}
+function drawGravity(state,gf){
+  const cv=document.getElementById('gravity-canvas');if(!cv._ctx)return;
+  const {ctx,w,h}=cv;ctx.clearRect(0,0,w,h);
+  if(reduceMotion)return;
+  const stepX=w/16,stepY=h/12;
+  const cx=w*.5,cy=h*.5;
+  for(let x=0;x<w;x+=stepX){
+    for(let y=0;y<h;y+=stepY){
+      const d=Math.hypot(x-cx,y-cy)/(Math.min(w,h)*.5);
+      const dip=gf.wellDepth*Math.exp(-d*d*5)*stepY*.9*(gf.reverse?-1:1);
+      ctx.beginPath();ctx.arc(x,y+dip,1,0,6.283);
+      ctx.fillStyle=gf.reverse?'rgba(0,255,65,.35)':'rgba(157,0,255,.30)';
+      ctx.fill();
+    }
+  }
+}
+function selectPerson(id){
+  selected=id;
+  const x=snap[step][id];
+  const who=document.getElementById('explainWho');
+  const why=document.getElementById('explainWhy');
+  who.textContent='SUBJECT // '+(id+1)+' · '+(x.side==='majority'?t('legMajority'):t('legMinority'));
+  why.classList.remove('empty');
+  why.textContent=T.exWhy(x.side,x.fearOffset,x.perceived,x.threshold,params.anti);
+  sfx(x.state==='speaking'?'awaken':'silent');
+  renderDeck(step);
+  drawLeader();
+}
+function drawLeader(){
+  const svg=document.getElementById('leader-line');
+  if(selected===null){svg.innerHTML='';return;}
+  const el=document.querySelector(`.deck-person[data-id="${selected}"]`);
+  const card=document.getElementById('explainCard');
+  if(!el||!card)return;
+  const a=el.getBoundingClientRect(),b=card.getBoundingClientRect();
+  const x1=a.left+a.width/2,y1=a.top+a.height/2,x2=b.left+8,y2=b.top+18;
+  svg.setAttribute('viewBox',`0 0 ${innerWidth} ${innerHeight}`);
+  svg.innerHTML=`<path d="M${x1} ${y1} L${x1+26} ${y1} L${x2-26} ${y2} L${x2} ${y2}" fill="none" stroke="#E8FF5A" stroke-width="1" stroke-dasharray="5 4" opacity=".8"/>`;
+}
+function updateReadouts(s){
+  if(!s||!s.length)return;
+  const speaking=s.filter(x=>x.state==='speaking').length;
+  const minSpeaking=s.filter(x=>x.state==='speaking'&&x.side==='minority').length;
+  const minTotal=s.filter(x=>x.side==='minority').length||1;
+  const set=(id,v)=>{const e=document.getElementById(id);e.textContent=v};
+  set('roSpeak',Math.round(speaking/N*100)+'%');
+  set('roMin',Math.round(minSpeaking/minTotal*100)+'%');
+  document.getElementById('thermoNeedle').style.left=(minSpeaking/minTotal*100)+'%';
+}
+function setStep(n){
+  step=Math.max(0,Math.min(12,n));
+  renderDeck(step);updateReadouts(snap[step]);
+  document.getElementById('explainWhy').textContent=t('explainEmpty');
+  document.getElementById('explainWhy').classList.add('empty');
+  selected=null;drawLeader();
+}
+function doPlay(){
+  if(playing){playing=false;clearInterval(playTimer);
+    document.getElementById('playBtnLabel').textContent=t('play');return;}
+  playing=true;document.getElementById('playBtnLabel').textContent=t('pause');
+  playTimer=setInterval(()=>{
+    if(step>=12){clearInterval(playTimer);playing=false;
+      document.getElementById('playBtnLabel').textContent=t('play');return;}
+    setStep(step+1);
+  },720);
+}
+function recompute(){computeAllSteps();setStep(step);drawLeader();}
+
+/* ============================================================
+   6. The Silent City
+   ============================================================ */
+let cityPeople=[],belonging=30,expression=70,cityAllSpoke=false;
+function initCityPeople(){
+  const clusters=[{x:150,y:300,n:9},{x:360,y:330,n:11},{x:560,y:285,n:10},{x:780,y:320,n:12},{x:920,y:290,n:8}];
+  cityPeople=[];
+  clusters.forEach((cl,ci)=>{
+    for(let i=0;i<cl.n;i++){
+      cityPeople.push({
+        id:cityPeople.length,
+        x:cl.x+(hash01(i,ci+10)-.5)*140,
+        y:cl.y+(hash01(i,ci+20)-.5)*62,
+        cluster:ci,
+        state:hash01(i,ci+30)>.78?'speaking':'silent',
+        inner:hash01(i,ci+40)>.55?'disagree':(hash01(i,ci+50)>.5?'agree':'silent'),
+        belonging:Math.round(28+hash01(i,ci+60)*55),
+        expression:Math.round(20+hash01(i,ci+70)*70)
+      });
+    }
+  });
+}
+function renderCityPeople(){
+  const svg=document.getElementById('city-people');
+  if(!svg)return;
+  let html='';
+  const field=cityPeople.map(p=>{
+    const others=cityPeople.filter(o=>o.id!==p.id&&Math.hypot(o.x-p.x,o.y-p.y)<95);
+    return {...p,neighbors:others.length,nbSilent:others.filter(o=>o.state==='silent').length};
+  });
+  const pts=[];
+  const cx=500,cy=250;
+  const progress=belonging/100;
+  const turns=1.2+progress*1.8;
+  for(let a=0;a<turns*Math.PI;a+=.12){
+    const pr=a/(turns*Math.PI);
+    const rad=10+pr*180*(cityAllSpoke?1.5:1);
+    const ang=a+(cityAllSpoke?-.5:.5)*progress;
+    pts.push(`${cx+Math.cos(ang)*rad},${cy+Math.sin(ang)*rad*.55}`);
+  }
+  html+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${cityAllSpoke?'#00FF41':'#9D00FF'}" stroke-width="1.6" opacity=".5" filter="url(#cityGlow)"/>`;
+  html+=`<defs><filter id="cityGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  field.forEach(p=>{
+    const color=cityAllSpoke?'#00FF41':(p.state==='speaking'?'#FF8A3D':'#5A6478');
+    const bubbleTxt=p.inner==='disagree'?t('bubbleDisagree'):(p.inner==='agree'?t('bubbleAgree'):t('bubbleSilent'));
+    const bw=Math.max(80,bubbleTxt.length*8+16);
+    const bx=Math.max(4,Math.min(1000-bw-4,p.x-bw/2));
+    const by=Math.max(6,p.y-64);
+    html+=`<g class="person ${p.state}" data-id="${p.id}" tabindex="0" role="button" aria-label="person ${p.id+1}" transform="translate(${p.x},${p.y})">`;
+    html+=`<circle class="halo" r="18" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    html+=`<circle class="body-dot" cy="-9" r="5.4" fill="${color}" opacity="${cityAllSpoke?'.95':'.7'}"/>`;
+    html+=`<path class="body-dot" d="M-7 8 Q0 -2 7 8" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+    html+=`<g class="bubble-g" transform="translate(${(bx-p.x)},${(by-p.y)})"><rect x="0" y="0" width="${bw}" height="25" rx="3"/><text x="8" y="16">${bubbleTxt}</text></g>`;
+    html+=`<circle r="20" fill="transparent"/></g>`;
+  });
+  svg.innerHTML=html;
+  svg.querySelectorAll('.person').forEach(el=>{
+    const id=+el.dataset.id;
+    el.addEventListener('click',()=>speakPerson(id));
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();speakPerson(id)}});
+  });
+  document.getElementById('belongVal').textContent=belonging+'%';
+  document.getElementById('expressVal').textContent=expression+'%';
+  document.getElementById('belongFill').style.width=belonging+'%';
+  document.getElementById('expressFill').style.width=expression+'%';
+}
+function toast(msg){const e=document.getElementById('cityToast');e.textContent=msg;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3400)}
+function speakPerson(id){
+  const p=cityPeople[id];
+  const neighbors=cityPeople.filter(o=>o.id!==id&&Math.hypot(o.x-p.x,o.y-p.y)<95);
+  const silentRatio=neighbors.length?neighbors.filter(o=>o.state==='silent').length/neighbors.length:0;
+  if(cityAllSpoke){p.state='speaking';p.inner='agree';sfx('awaken');renderCityPeople();toast(t('toastAll'));return}
+  if(silentRatio>.5||p.belonging>55){
+    p.state='silent';p.inner='silent';sfx('silent');
+    const stage=document.getElementById('sec-city');
+    if(!reduceMotion){stage.classList.add('glitch-burst');setTimeout(()=>stage.classList.remove('glitch-burst'),140)}
+  }else{p.state='speaking';p.inner='disagree';sfx('awaken')}
+  expression=Math.max(0,expression-3);belonging=Math.min(100,belonging+3);
+  renderCityPeople();toast(t('toastSpeak'));
+}
+function followCrowd(){
+  const candidates=cityPeople.filter(p=>p.state==='speaking');
+  if(!candidates.length){toast(t('toastFollow'));return}
+  const p=candidates[Math.floor(Math.random()*candidates.length)];
+  p.state='silent';p.inner='silent';p.belonging=Math.min(100,p.belonging+25);
+  belonging=Math.min(100,belonging+8);expression=Math.max(0,expression-9);
+  sfx('silent');renderCityPeople();toast(t('toastFollow'));
+}
+function speakAll(){
+  cityAllSpoke=!cityAllSpoke;
+  if(cityAllSpoke){cityPeople.forEach(p=>{p.state='speaking';p.inner='agree'});belonging=18;expression=100;sfx('awaken')}
+  else{cityPeople.forEach(p=>{p.state='silent';p.inner='silent'});belonging=58;expression=28}
+  document.body.classList.toggle('city-reveal',cityAllSpoke);
+  renderCityPeople();toast(cityAllSpoke?t('toastAll'):t('toastFollow'));
+}
+function resetCity(){
+  cityAllSpoke=false;belonging=30;expression=70;
+  initCityPeople();renderCityPeople();
+  document.body.classList.remove('city-reveal');
+}
+function initCityCanvas(){
+  const cv=document.getElementById('city-canvas');const {ctx,w,h}=setupCanvas(cv);
+  cv._ctx=ctx;cv._w=w;cv._h=h;
+}
+function drawCity(){
+  const cv=document.getElementById('city-canvas');if(!cv._ctx||!fxVisible)return;
+  const ctx=cv._ctx,w=cv._w,h=cv._h;
+  ctx.clearRect(0,0,w,h);
+  const warm=cityAllSpoke;
+  const skyline=[[0,.52,34],[38,.34,62],[76,.46,44],[110,.24,78],[150,.40,52],[190,.30,68],[225,.48,40],[264,.20,84],[300,.38,56],[340,.28,72],[380,.44,46],[420,.36,60],[460,.50,38],[500,.26,80],[545,.42,50],[585,.32,70],[625,.46,42],[665,.22,82],[705,.40,54],[745,.30,74],[785,.44,48],[825,.36,64],[865,.48,40],[905,.24,78],[945,.40,56]];
+  skyline.forEach((b,i)=>{
+    const [x,ratio,bw]=b;const bx=x/1000*w,bh=h*ratio;
+    ctx.fillStyle=warm?'rgba(28,22,18,.86)':'rgba(9,14,28,.9)';
+    ctx.fillRect(bx,h-bh,bw/1000*w,bh);
+    ctx.strokeStyle=warm?'rgba(255,170,90,.24)':'rgba(0,240,255,.20)';ctx.lineWidth=.6;
+    ctx.strokeRect(bx,h-bh,bw/1000*w,bh);
+    if(!reduceMotion&&i%3===0){
+      ctx.fillStyle=warm?'rgba(255,190,110,.35)':'rgba(255,42,109,.32)';
+      ctx.fillRect(bx+4,h-bh+8,3,3);
+    }
+  });
+  const grd=ctx.createLinearGradient(0,h*.62,0,h);
+  grd.addColorStop(0,'rgba(0,0,0,0)');
+  grd.addColorStop(1,warm?'rgba(120,60,20,.20)':'rgba(0,240,255,.10)');
+  ctx.fillStyle=grd;ctx.fillRect(0,h*.62,w,h*.38);
+}
+
+/* ============================================================
+   7. Quiz
+   ============================================================ */
+let quizAnswers={};
+function buildQuiz(){
+  const box=document.getElementById('quiz');
+  if(!box)return;
+  box.innerHTML='';
+  T.quiz.forEach((q,qi)=>{
+    const d=document.createElement('div');d.className='quiz-q';
+    d.innerHTML=`<div class="qtext"><span class="qn">Q${qi+1}</span>${q.q}</div>`+
+      q.o.map((o,oi)=>`<button class="opt" data-q="${qi}" data-o="${oi}">${String.fromCharCode(65+oi)}. ${o}</button>`).join('')+
+      `<div class="feedback" id="fb${qi}"></div>`;
+    box.appendChild(d);
+  });
+  box.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+    const qi=+b.dataset.q,oi=+b.dataset.o;
+    if(quizAnswers[qi]!==undefined)return;
+    quizAnswers[qi]=oi;
+    const correct=T.quiz[qi].a;
+    box.querySelectorAll(`.opt[data-q="${qi}"]`).forEach((e,i)=>{
+      e.disabled=true;
+      if(i===correct)e.classList.add('correct');
+      if(i===oi&&oi!==correct)e.classList.add('wrong');
+    });
+    const fb=document.getElementById('fb'+qi);
+    fb.textContent=(oi===correct?'✓ ':'✗ ')+T.quiz[qi].f;fb.classList.add('show');
+    sfx(oi===correct?'awaken':'silent');
+    const score=Object.keys(quizAnswers).filter(k=>quizAnswers[k]===T.quiz[k].a).length;
+    document.getElementById('quizScore').textContent=t('quizScore')+score+' / 5';
+  }));
+}
+
+/* ============================================================
+   8. UI wiring
+   ============================================================ */
+let reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let matrixMode=false;
+function buildBoot(){
+  const log=document.getElementById('bootLog');
+  const lines=lang==='zh'?[
+    '> S.O.S TERMINAL v4.0',
+    '> LOADING OPINION GRAVITY FIELD ......... <span class="ok">OK</span>',
+    '> CALIBRATING QUASI-STATISTICAL SENSE ... <span class="ok">OK</span>',
+    '> 48 SUBJECTS / 12 ROUNDS ............... <span class="ok">READY</span>',
+    '> FOLLOW THE WHITE RABBIT_'
+  ]:[
+    '> S.O.S TERMINAL v4.0',
+    '> LOADING OPINION GRAVITY FIELD ......... <span class="ok">OK</span>',
+    '> CALIBRATING QUASI-STATISTICAL SENSE ... <span class="ok">OK</span>',
+    '> 48 SUBJECTS / 12 ROUNDS ............... <span class="ok">READY</span>',
+    '> FOLLOW THE WHITE RABBIT_'
+  ];
+  log.innerHTML='';let i=0;
+  const iv=setInterval(()=>{
+    if(i>=lines.length){clearInterval(iv);document.getElementById('bootRabbit').classList.add('show');return}
+    log.innerHTML+=lines[i]+'\n';i++;
+  },170);
+}
+function enterBoot(){
+  document.getElementById('bootRabbit').style.display='none';
+  document.getElementById('pillChoice').classList.add('show');
+}
+function choosePill(red){
+  params.ratio=red?22:38;
+  params.fear=red?32:58;
+  document.getElementById('p1').value=params.ratio;
+  document.getElementById('p3').value=params.fear;
+  document.getElementById('boot').classList.add('hidden');
+  setTimeout(()=>document.getElementById('boot').style.display='none',750);
+  recompute();
+  sfx(red?'awaken':'silent');
+  if(red&&!matrixMode)toggleMatrix();
+}
+function toggleMatrix(){
+  matrixMode=!matrixMode;
+  document.body.classList.toggle('matrix-mode',matrixMode);
+  document.getElementById('matrixBtn').setAttribute('aria-pressed',matrixMode);
+  if(matrixMode)sfx('awaken');
+  if(musicOn&&audioCtx)schedulePulse();
+}
+function updateMotion(){
+  document.body.classList.toggle('reduce-motion',reduceMotion);
+  document.getElementById('motionBtn').setAttribute('aria-pressed',reduceMotion);
+  document.getElementById('motionBtn').querySelector('span[data-i18n]').textContent=reduceMotion?t('motionOn'):t('motion');
+  initParticles();initRain();
+  if(reduceMotion){const cv=document.getElementById('bg-canvas');cv._ctx&&cv._ctx.clearRect(0,0,cv._w,cv._h)}
+}
+function bindUI(){
+  document.getElementById('langBtn').addEventListener('click',()=>{
+    lang=lang==='zh'?'en':'zh';localStorage.setItem('sos-lang',lang);
+    Object.keys(I18N).forEach(k=>{});
+    applyI18n();
+  });
+  document.getElementById('musicBtn').addEventListener('click',()=>{
+    musicOn=!musicOn;
+    const b=document.getElementById('musicBtn');
+    b.setAttribute('aria-pressed',musicOn);
+    b.querySelector('span[data-i18n]').textContent=musicOn?t('musicOn'):t('music');
+    document.body.classList.toggle('music-on',musicOn);
+    musicOn?startSynth():stopSynth();
+  });
+  document.getElementById('sfxBtn').addEventListener('click',()=>{
+    sfxOn=!sfxOn;initAudio();
+    const b=document.getElementById('sfxBtn');b.setAttribute('aria-pressed',sfxOn);
+    b.querySelector('span[data-i18n]').textContent=sfxOn?t('sfxOn'):t('sfx');
+    if(sfxOn)sfx('awaken');
+  });
+  document.getElementById('motionBtn').addEventListener('click',()=>{reduceMotion=!reduceMotion;updateMotion()});
+  document.getElementById('matrixBtn').addEventListener('click',toggleMatrix);
+  document.getElementById('bootRabbit').addEventListener('click',enterBoot);
+  document.getElementById('pillRed').addEventListener('click',()=>choosePill(true));
+  document.getElementById('pillBlue').addEventListener('click',()=>choosePill(false));
+  document.getElementById('btnStart').addEventListener('click',()=>setStep(0));
+  document.getElementById('btnPlay').addEventListener('click',doPlay);
+  document.getElementById('btnStep').addEventListener('click',()=>{clearInterval(playTimer);playing=false;setStep(step+1)});
+  document.getElementById('btnReplay').addEventListener('click',()=>{clearInterval(playTimer);playing=false;setStep(0)});
+  document.getElementById('stepRange').addEventListener('input',e=>{clearInterval(playTimer);playing=false;setStep(+e.target.value)});
+  document.getElementById('antiBtn').addEventListener('click',()=>{
+    params.anti=!params.anti;
+    document.getElementById('antiBtn').setAttribute('aria-pressed',params.anti);
+    document.getElementById('antiBtn').textContent=params.anti?t('antiOn'):t('anti');
+    document.body.classList.toggle('anti-mode',params.anti);
+    recompute();sfx(params.anti?'awaken':'silent');
+  });
+  [['p1','ratio'],['p2','media'],['p3','fear']].forEach(([id,key])=>{
+    const el=document.getElementById(id);
+    const upd=()=>{params[key]=+el.value;el.style.setProperty('--pct',(el.value-el.min)/(el.max-el.min)*100+'%');
+      document.getElementById(id+'v').textContent=el.value+'%';recompute()};
+    el.addEventListener('input',upd);upd();
+  });
+  document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>setStep(+b.dataset.preset)));
+  document.getElementById('cityFollow').addEventListener('click',followCrowd);
+  document.getElementById('citySpeakAll').addEventListener('click',speakAll);
+  document.getElementById('cityReset').addEventListener('click',resetCity);
+  document.querySelectorAll('.reveal-btn').forEach(b=>b.addEventListener('click',()=>{
+    const el=document.getElementById(b.dataset.reveal);
+    el.classList.toggle('show');sfx(el.classList.contains('show')?'awaken':'blip');
+  }));
+  document.querySelectorAll('.flip').forEach(f=>f.addEventListener('click',()=>f.classList.toggle('flipped')));
+  document.querySelectorAll('.rail-item').forEach(b=>b.addEventListener('click',()=>{
+    const s=+b.dataset.scale;
+    document.querySelectorAll('.rail-item').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-selected','false')});
+    b.classList.add('active');b.setAttribute('aria-selected','true');
+    const map={1:'sec-hero',2:'sec-city',3:'sec-deck',4:'sec-log'};
+    document.getElementById(map[s]).scrollIntoView({behavior:reduceMotion?'auto':'smooth'});
+  }));
+  let lastY=scrollY;
+  addEventListener('scroll',()=>{
+    const y=scrollY;
+    if(Math.abs(y-lastY)>140){
+      const sections=[...document.querySelectorAll('[data-scale-section]')];
+      let cur=1;sections.forEach(s=>{if(s.getBoundingClientRect().top<innerHeight*.55)cur=+s.dataset.scaleSection});
+      document.querySelectorAll('.rail-item').forEach(b=>{
+        const on=+b.dataset.scale===cur;b.classList.toggle('active',on);b.setAttribute('aria-selected',on);
+      });
+      lastY=y;
+    }
+    drawLeader();
+  },{passive:true});
+  addEventListener('resize',()=>{initParticles();initRain();initCityCanvas();drawLeader()});
+  document.addEventListener('visibilitychange',()=>{fxVisible=!document.hidden});
+  const glow=document.getElementById('cursorGlow');
+  if(!reduceMotion)addEventListener('pointermove',e=>{glow.style.transform=`translate(${e.clientX}px,${e.clientY}px)`},{passive:true});
+  document.querySelectorAll('.tool-btn,.btn,.rail-item,.pill,.reveal-btn,.flip').forEach(el=>{
+    el.addEventListener('click',function(e){
+      if(reduceMotion||this.classList.contains('active'))return;
+      const r=this.getBoundingClientRect(),s=document.createElement('span');
+      s.style.cssText=`position:absolute;left:${e.clientX-r.left}px;top:${e.clientY-r.top}px;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.4;transform:translate(-50%,-50%);pointer-events:none;transition:all .5s`;
+      this.style.position=this.style.position||'relative';this.appendChild(s);
+      requestAnimationFrame(()=>{s.style.width='80px';s.style.height='80px';s.style.opacity='0'});
+      setTimeout(()=>s.remove(),520);
+    });
+  });
+}
+function loop(){drawParticles();drawRain();drawCity();requestAnimationFrame(loop)}
+function boot(){
+  applyI18n();buildBoot();bindUI();buildQuiz();
+  initParticles();initRain();initCityCanvas();
+  computeAllSteps();initCityPeople();renderCityPeople();
+  renderDeck(0);updateReadouts(snap[0]);
+  updateMotion();
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.12});
+  document.querySelectorAll('.theory-card').forEach(el=>io.observe(el));
+  loop();
+}
+boot();
+</script>
+</body>
+</html>

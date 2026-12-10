@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0810">
+<meta name="description" content="章亦颜的数字卧室 — 一个可以逛的作品集：相册、水晶球、抽屉、信纸与圣诞树，藏着我的简历和作品。">
+<title>章亦颜 · 数字卧室 | Portfolio</title>
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="可交互的三维卧室书桌场景"></canvas>
+  <div class="fx fx-scan" aria-hidden="true"></div>
+  <div class="fx fx-grain" aria-hidden="true"></div>
+  <div class="fx fx-vig" aria-hidden="true"></div>
+
+  <div id="loader" class="loader">
+    <div class="loader-inner">
+      <div class="loader-star">✦</div>
+      <div class="loader-title">Z H A N G &nbsp; Y I Y A N</div>
+      <div class="loader-sub">正在布置房间 · loading the room</div>
+      <div class="loader-bar"><i></i></div>
+      <div class="loader-count"><span id="load-num">0</span>%</div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <button class="brand" id="btn-home" type="button" title="回到全景">
+      <span class="brand-cn">章亦颜</span>
+      <span class="brand-en">DIGITAL BEDROOM — 2000s</span>
+    </button>
+    <nav class="nav" aria-label="主导航">
+      <button type="button" data-nav="resume">简历</button>
+      <button type="button" data-nav="works">作品</button>
+      <button type="button" data-nav="message">留言</button>
+      <button type="button" data-nav="help">帮助</button>
+    </nav>
+  </header>
+
+  <div class="side-title" aria-hidden="true">
+    <span class="side-line"></span>
+    <span class="side-text">章亦颜 · 作品收藏室</span>
+    <span class="side-num">N° 2025106071</span>
+  </div>
+
+  <div id="tooltip" class="tooltip" role="status" aria-live="polite"></div>
+  <div id="focus-label" class="focus-label" aria-hidden="true"></div>
+
+  <aside id="panel" class="panel" aria-hidden="true">
+    <div class="panel-head">
+      <div class="panel-head-txt">
+        <span id="panel-kicker">COLLECTION</span>
+        <h2 id="panel-title">标题</h2>
+      </div>
+      <button id="panel-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div id="panel-body" class="panel-body"></div>
+    <div class="panel-foot">
+      <button id="panel-open" class="ghost-btn" type="button">在新窗口打开 ↗</button>
+      <span id="panel-tip">按 ESC 返回房间</span>
+    </div>
+  </aside>
+
+  <div class="hintbar" id="hintbar">
+    <span class="hint-dot"></span>
+    <span id="hint-text">拖动环视 · 滚轮缩放 · 点击桌上的物件</span>
+  </div>
+
+  <div class="dock" id="dock" aria-label="快捷入口"></div>
+
+  <div id="help-modal" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" type="button" aria-label="关闭">✕</button>
+      <h3>怎么逛这个房间</h3>
+      <ul>
+        <li><b>拖动</b>鼠标 / 手指环视房间，<b>滚轮</b>缩放</li>
+        <li><b>点击物件</b>：相册看 PPT、水晶球看世界模型、抽屉里的书看推荐书目、纸雕看纸艺作品</li>
+        <li>桌上的<b>纸</b>是简历；<b>信纸</b>可以打字或手写留言，挂到圣诞树上</li>
+        <li>按 <b>ESC</b> 或右上角 ✕ 回到全景</li>
+      </ul>
+      <p class="modal-note">手机竖屏也能操作：点物件即可打开，双指缩放视角。</p>
+    </div>
+  </div>
+
+  <noscript><div class="noscript">这个作品集需要 JavaScript 与 WebGL 才能打开。</div></noscript>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
