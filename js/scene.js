@@ -431,15 +431,19 @@ export function addMessageCard(text, hasDrawing) {
 function buildProps() {
   //  CRT 小电视（左后）
   const crt = new THREE.Group(); crt.position.set(-5.6, 1.8, -1.2); crt.rotation.y = .4; room.add(crt);
+  const blogObj = OBJECTS.find(x => x.id === 'blog'); crt.userData.pick = blogObj.id;
   mesh(new RoundedBoxGeometry(1.5, 1.25, 1.2, 4, .12), M.plastic(0xe8d8e4), crt, [0, 0, 0]);
   const screenTex = canvasTex(256, 200, (g, w, h) => {
     g.fillStyle = '#160a1a'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#ff4fa3'; g.lineWidth = 4; g.strokeRect(20, 20, w - 40, h - 40);
     g.fillStyle = '#79f0ff'; g.font = 'bold 30px monospace'; g.textAlign = 'center';
-    g.fillText('YIYAN', w / 2, 88); g.fillText('TV', w / 2, 130);
+    g.fillText('YIYAN', w / 2, 78); g.fillText('BLOG', w / 2, 118);
+    g.fillStyle = '#ff8ac8'; g.font = '14px monospace'; g.fillText('PRESS TO WATCH', w / 2, 152);
   });
-  mesh(new THREE.PlaneGeometry(1.16, .88), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }), crt, [0, .06, .61]);
+  const screen = mesh(new THREE.PlaneGeometry(1.16, .88), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false, transparent: true }), crt, [0, .06, .61]);
   mesh(new THREE.CylinderGeometry(.035, .035, .3, 10), M.metal(), crt, [.5, .85, 0]);
+  picks.push(crt); labelSprite(blogObj, crt, [0, 1.05, 0]);
+  animators.push(t => { screen.material.opacity = .88 + Math.sin(t * 4) * .12; });
   // 磁带
   const tape = new THREE.Group(); tape.position.set(1.75, 1.56, 1.1); tape.rotation.y = -.3; room.add(tape);
   mesh(new RoundedBoxGeometry(.9, .12, .58, 3, .03), M.plastic(0x241326), tape, [0, 0, 0]);
