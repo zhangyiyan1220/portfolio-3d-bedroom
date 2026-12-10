@@ -29,7 +29,7 @@ export const RESUME = {
   ]
 };
 
-/* type: ppt | world | book | paper | resume | message
+/* type: ppt | blog | world | book | paper | resume | message
    action: iframe 打开 / resume 面板 / message 面板 */
 export const OBJECTS = [
   {
@@ -40,6 +40,15 @@ export const OBJECTS = [
     tags: ['交互排版', '信息可视化', '网页叙事'],
     url: './projects/ppt/index.html',
     label: '翻开相册 · PPT 作品'
+  },
+  {
+    id: 'blog', kind: 'crt', type: 'blog',
+    title: '个人博客 · 生活随笔',
+    kicker: 'CRT TV / ASTRO BLOG',
+    desc: '书桌上那台老电视，调到了我的个人博客频道。用 Astro + Markdown 写的站点，收集生活随笔、创作笔记和一路上的各种小心思。可以在面板里直接逛，也可以点右上角在新标签页打开。',
+    tags: ['Astro', 'Markdown', '生活随笔', 'GitHub Pages'],
+    url: 'https://zhangyiyan1220.github.io/blog-astro/',
+    label: '打开电视 · 个人博客'
   },
   {
     id: 'world-cream', kind: 'orb', type: 'world', color: 0xff5db1,
